@@ -1,0 +1,53 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+
+@Component({
+  selector: 'app-desktop-workbench',
+  standalone: true,
+  imports: [FormsModule],
+  templateUrl: './desktop-workbench.component.html',
+  styleUrl: './desktop-workbench.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class DesktopWorkbenchComponent {
+  private readonly http = inject(HttpClient);
+  readonly root = signal('');
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly output = signal<unknown>(null);
+  readonly diagnostics = signal<unknown>(null);
+  readonly actions = [
+    { id: 'inspect', label: 'Project overview' },
+    { id: 'intelligence', label: 'Repository intelligence' },
+    { id: 'security', label: 'Security scan' },
+    { id: 'secrets', label: 'Secret scan' },
+    { id: 'index', label: 'Build file index' }
+  ] as const;
+
+  async loadDiagnostics(): Promise<void> {
+    this.busy.set(true); this.error.set('');
+    try {
+      this.diagnostics.set(await firstValueFrom(this.http.get('/api/desktop/diagnostics')));
+    } catch (e) {
+      this.error.set(this.message(e));
+    } finally { this.busy.set(false); }
+  }
+
+  async run(action: string): Promise<void> {
+    const root = this.root().trim();
+    if (!root) { this.error.set('Enter the full local project folder path first.'); return; }
+    this.busy.set(true); this.error.set(''); this.output.set(null);
+    try {
+      this.output.set(await firstValueFrom(this.http.post('/api/desktop/project/' + action, { root })));
+    } catch (e) {
+      this.error.set(this.message(e));
+    } finally { this.busy.set(false); }
+  }
+
+  private message(error: unknown): string {
+    const candidate = error as { error?: { error?: string }; message?: string };
+    return candidate?.error?.error || candidate?.message || 'Desktop tools are unavailable in this runtime.';
+  }
+}
