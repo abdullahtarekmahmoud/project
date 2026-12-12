@@ -39,6 +39,7 @@ import {
   listUserRepos
 } from './github-client.js';
 import { probeLiveUrlToLhr } from './live-url-probe.js';
+import { buildDesktopInfo } from './desktop-info.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -552,6 +553,23 @@ export async function handleFresnelApiRequest(req, res) {
         message: 'Direct Gemini proxy access is disabled.'
       }
     });
+    return true;
+  }
+
+  // 0a. GET /api/desktop/info (Safe release metadata; never exposes secrets or local paths)
+  if (req.method === 'GET' && lowerPathname === '/api/desktop/info') {
+    let packageVersion = '0.0.0';
+    try {
+      const packageJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
+      packageVersion = packageJson.version || packageVersion;
+    } catch {
+      // Keep diagnostics available even if package metadata cannot be read.
+    }
+    sendJson(res, 200, buildDesktopInfo({
+      version: packageVersion,
+      commit: process.env.FRESNEL_BUILD_COMMIT || process.env.GITHUB_SHA || '',
+      buildTime: process.env.FRESNEL_BUILD_TIME || ''
+    }));
     return true;
   }
 
