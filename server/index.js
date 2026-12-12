@@ -1078,7 +1078,7 @@ export async function handleFresnelApiRequest(req, res) {
     // When mode === 'live', trigger the Managed Agent audit
     if (mode === 'live') {
       if (session.provider === 'gemini') void startCloudManagedAgentAudit(session, { apiKey: session.apiKey, model: session.model });
-      else void startExternalProviderAudit(session, { provider: session.provider, apiKey: session.apiKey, model: session.model });
+      else void startExternalProviderAudit(session, { provider: session.provider, apiKey: session.apiKey, model: session.model, githubToken: getGitHubSession(req.headers?.cookie)?.accessToken });
     }
 
     sendJson(res, 201, computeSessionState(session));
@@ -1134,6 +1134,12 @@ export async function handleFresnelApiRequest(req, res) {
       },
       repo: repoMeta,
       branch: baseSession ? baseSession.branch : 'main',
+      provider: baseSession?.provider || 'gemini',
+      apiKey: baseSession?.apiKey || '',
+      model: baseSession?.model || '',
+      monorepoPath: baseSession?.monorepoPath || '',
+      strictness: baseSession?.strictness || 'balanced',
+      ignorePaths: baseSession?.ignorePaths || [],
       categories: ['performance', 'accessibility', 'best-practices', 'seo'],
       commits: mode === 'demo' ? lhrResult.commits : [],
       steps: mode === 'demo' ? lhrResult.steps : [],
@@ -1146,14 +1152,17 @@ export async function handleFresnelApiRequest(req, res) {
     auditSessions.set(lhrSessionId, lhrSession);
 
     if (mode === 'live') {
-      void startCloudManagedAgentAudit(lhrSession, {
-        apiKey: (typeof body.apiKey === 'string' && body.apiKey.trim()) || baseSession?.apiKey || '',
-        model: typeof body.model === 'string' && /^gemini[-a-zA-Z0-9._]*$/.test(body.model) ? body.model : (baseSession?.model || ''),
+      const lhrApiKey = (typeof body.apiKey === 'string' && body.apiKey.trim()) || baseSession?.apiKey || '';
+      const lhrModel = typeof body.model === 'string' ? body.model.trim() : (baseSession?.model || '');
+      if (lhrSession.provider === 'gemini') void startCloudManagedAgentAudit(lhrSession, {
+        apiKey: lhrApiKey,
+        model: lhrModel,
         lhrSummary: {
           lighthouseVersion: lhrResult.lhrVersion,
           categoriesImproved: lhrResult.categoriesImproved
         }
       });
+      else void startExternalProviderAudit(lhrSession, { provider: lhrSession.provider, apiKey: lhrApiKey, model: lhrModel, githubToken: getGitHubSession(req.headers?.cookie)?.accessToken, lhrSummary: { lighthouseVersion: lhrResult.lhrVersion, categoriesImproved: lhrResult.categoriesImproved } });
     }
 
     sendJson(res, 201, computeSessionState(lhrSession));
