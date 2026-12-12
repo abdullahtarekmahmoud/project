@@ -52,6 +52,13 @@ export class AppComponent {
   readonly copiedKey = signal<string | null>(null);
   readonly auditOptionsOpen = signal<boolean>(false);
   readonly step5LiveUrl = signal<string>('');
+  readonly aiSettingsOpen = signal(false);
+  readonly geminiKeyInput = signal('');
+  readonly geminiKeyConfigured = signal(false);
+  readonly geminiBusy = signal(false);
+  readonly geminiStatus = signal('');
+  readonly geminiStatusError = signal(false);
+
 
   readonly allCategories: CategoryTabItem[] = [
     { key: 'all', label: 'All' },
@@ -102,6 +109,103 @@ export class AppComponent {
   onEscapeKey(): void {
     if (this.audit.mobileInspectorOpen()) {
       this.audit.closeMobileInspector();
+    }
+  }
+
+  async openAiSettings(): Promise<void> {
+    this.aiSettingsOpen.update((value) => !value);
+    this.geminiStatus.set('');
+    if (!this.aiSettingsOpen()) return;
+    try {
+      if (typeof window !== 'undefined' && window.fresnelSecureStore) {
+        const key = await window.fresnelSecureStore.getGeminiKey();
+        this.geminiKeyConfigured.set(Boolean(key));
+      } else {
+        const key = typeof sessionStorage !== 'undefined'
+          ? sessionStorage.getItem('fresnel-gemini-api-key') || ''
+          : '';
+        this.geminiKeyConfigured.set(Boolean(key));
+        this.geminiStatus.set('Browser mode stores this key for this tab session only. Windows Desktop uses encrypted Windows-backed storage.');
+      }
+    } catch {
+      this.geminiKeyConfigured.set(false);
+      this.geminiStatus.set('Secure key storage is unavailable.');
+      this.geminiStatusError.set(true);
+    }
+  }
+
+  async testGeminiKey(): Promise<void> {
+    const apiKey = this.geminiKeyInput().trim();
+    if (!apiKey) {
+      this.geminiStatus.set('Enter your Gemini API key first.');
+      this.geminiStatusError.set(true);
+      return;
+    }
+    this.geminiBusy.set(true);
+    this.geminiStatus.set('Testing connection…');
+    this.geminiStatusError.set(false);
+    try {
+      const response = await fetch('/api/gemini/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey }),
+        credentials: 'same-origin'
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Gemini connection failed.');
+      this.geminiStatus.set('Connection successful — Gemini 2.5 Flash is reachable.');
+    } catch (error) {
+      this.geminiStatus.set(error instanceof Error ? error.message : 'Unable to test Gemini connection.');
+      this.geminiStatusError.set(true);
+    } finally {
+      this.geminiBusy.set(false);
+    }
+  }
+
+  async saveGeminiKey(): Promise<void> {
+    const apiKey = this.geminiKeyInput().trim();
+    if (!apiKey) {
+      this.geminiStatus.set('Enter your Gemini API key first.');
+      this.geminiStatusError.set(true);
+      return;
+    }
+    this.geminiBusy.set(true);
+    this.geminiStatusError.set(false);
+    try {
+      if (typeof window !== 'undefined' && window.fresnelSecureStore) {
+        await window.fresnelSecureStore.setGeminiKey(apiKey);
+      } else if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('fresnel-gemini-api-key', apiKey);
+      } else {
+        throw new Error('Secure storage is not available in this environment.');
+      }
+      this.geminiKeyInput.set('');
+      this.geminiKeyConfigured.set(true);
+      this.geminiStatus.set('Gemini API key saved on this device.');
+    } catch (error) {
+      this.geminiStatus.set(error instanceof Error ? error.message : 'Unable to save Gemini API key.');
+      this.geminiStatusError.set(true);
+    } finally {
+      this.geminiBusy.set(false);
+    }
+  }
+
+  async deleteGeminiKey(): Promise<void> {
+    this.geminiBusy.set(true);
+    try {
+      if (typeof window !== 'undefined' && window.fresnelSecureStore) {
+        await window.fresnelSecureStore.deleteGeminiKey();
+      }
+      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('fresnel-gemini-api-key');
+      this.geminiKeyInput.set('');
+      this.geminiKeyConfigured.set(false);
+      this.geminiStatus.set('Saved Gemini API key removed.');
+      this.geminiStatusError.set(false);
+    } catch {
+      this.geminiStatus.set('Unable to remove the saved key.');
+      this.geminiStatusError.set(true);
+    } finally {
+      this.geminiBusy.set(false);
     }
   }
 
