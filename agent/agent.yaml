@@ -1,0 +1,3 @@
+id: fresnel-code-auditor
+base_agent: antigravity-preview-09-2026
+description: "Fresnel Managed Agent (Gemini 4 Neon) — static code auditor across Lighthouse categories (Performance, Accessibility, Best Practices, SEO) and Web Application security findings (Light)."
