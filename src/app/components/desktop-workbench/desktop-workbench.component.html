@@ -4,7 +4,7 @@
     <div>
       <p class="eyebrow">WINDOWS DESKTOP</p>
       <h2 id="desktop-workbench-title">Local project workbench</h2>
-      <p>Inspect a project folder on this computer. Scans are read-only.</p>
+      <p>Inspect, test and audit a project folder on this computer. Test commands run only when you explicitly start them.</p>
     </div>
     <button type="button" (click)="loadDiagnostics()" [disabled]="busy()">System diagnostics</button>
   </div>
@@ -75,7 +75,7 @@
         </div>
       }
     }
-    <p class="workbench__note">Requires Lighthouse CLI and Chrome/Chromium installed on this Windows computer. Fresnel reports an installation error instead of substituting estimated scores.</p>
+    <p class="workbench__note">Requires Lighthouse CLI (for example, npm install -g lighthouse) and Chrome/Chromium installed on this Windows computer. Fresnel reports an installation error instead of substituting estimated scores.</p>
   </section>
   @if (busy()) { <p class="workbench__status" role="status">Working…</p> }
   @if (error()) { <p class="workbench__error" role="alert">{{ error() }}</p> }
