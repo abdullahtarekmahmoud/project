@@ -7,6 +7,15 @@ const HOST = '127.0.0.1';
 let server;
 let mainWindow;
 
+// Prevent duplicate desktop servers/windows when the user launches the app twice.
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) app.quit();
+app.on('second-instance', () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+});
+
 function waitForServer(url, attempts = 60) {
   return new Promise((resolve, reject) => {
     let count = 0;
@@ -58,6 +67,7 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  if (!hasSingleInstanceLock) return;
   try {
     process.env.HOST = HOST;
     process.env.PORT = String(PORT);
@@ -68,6 +78,10 @@ app.whenReady().then(async () => {
     const serverEntry = path.join(__dirname, '..', 'server', 'index.js');
     const serverModule = await import(pathToFileURL(serverEntry).href);
     server = serverModule.startFresnelServer(PORT, HOST);
+    server.once('error', (error) => {
+      dialog.showErrorBox('Fresnel server error', error?.message || String(error));
+      app.quit();
+    });
     await waitForServer(`http://${HOST}:${PORT}/api/config`);
     createWindow();
   } catch (error) {
