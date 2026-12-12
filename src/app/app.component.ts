@@ -53,6 +53,14 @@ export class AppComponent {
   readonly auditOptionsOpen = signal<boolean>(false);
   readonly step5LiveUrl = signal<string>('');
   readonly aiSettingsOpen = signal(false);
+  readonly extraProvider = signal<'openai' | 'anthropic' | 'deepseek' | 'groq'>('openai');
+  readonly extraProviderKey = signal('');
+  readonly extraProviderModel = signal('');
+  readonly extraProviderModels = signal<Array<{ id: string; displayName: string }>>([]);
+  readonly extraProviderBusy = signal(false);
+  readonly extraProviderStatus = signal('');
+  readonly extraProviderError = signal(false);
+
   readonly geminiKeyInput = signal('');
   readonly geminiKeyConfigured = signal(false);
   readonly geminiBusy = signal(false);
@@ -257,6 +265,57 @@ export class AppComponent {
     } finally {
       this.geminiBusy.set(false);
     }
+  }
+
+  async loadExtraProviderModels(): Promise<void> {
+    const provider = this.extraProvider();
+    const apiKey = this.extraProviderKey().trim() || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(`fresnel-${provider}-api-key`) || '' : '');
+    if (!apiKey) { this.extraProviderStatus.set('Enter the provider API key first.'); this.extraProviderError.set(true); return; }
+    this.extraProviderBusy.set(true); this.extraProviderStatus.set('Loading available models…'); this.extraProviderError.set(false);
+    try {
+      const response = await fetch('/api/llm/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ provider, apiKey }) });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to load models.');
+      const models = Array.isArray(result.models) ? result.models : [];
+      this.extraProviderModels.set(models);
+      if (!models.length) throw new Error('The provider returned no models for this API key.');
+      this.extraProviderModel.set(models.some((m: { id: string }) => m.id === this.extraProviderModel()) ? this.extraProviderModel() : models[0].id);
+      this.extraProviderStatus.set(`Loaded ${models.length} models.`);
+    } catch (error) { this.extraProviderStatus.set(error instanceof Error ? error.message : 'Unable to load models.'); this.extraProviderError.set(true); }
+    finally { this.extraProviderBusy.set(false); }
+  }
+
+  async testExtraProvider(): Promise<void> {
+    const provider = this.extraProvider();
+    const apiKey = this.extraProviderKey().trim() || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(`fresnel-${provider}-api-key`) || '' : '');
+    if (!apiKey) { this.extraProviderStatus.set('Enter the provider API key first.'); this.extraProviderError.set(true); return; }
+    if (!this.extraProviderModel()) { this.extraProviderStatus.set('Load models and select one first.'); this.extraProviderError.set(true); return; }
+    this.extraProviderBusy.set(true); this.extraProviderStatus.set('Testing provider connection…'); this.extraProviderError.set(false);
+    try {
+      const response = await fetch('/api/llm/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ provider, apiKey, model: this.extraProviderModel() }) });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Connection test failed.');
+      this.extraProviderStatus.set(`Connected successfully to ${provider} · ${this.extraProviderModel()}.`);
+    } catch (error) { this.extraProviderStatus.set(error instanceof Error ? error.message : 'Connection test failed.'); this.extraProviderError.set(true); }
+    finally { this.extraProviderBusy.set(false); }
+  }
+
+  saveExtraProviderKey(): void {
+    const provider = this.extraProvider(), key = this.extraProviderKey().trim();
+    if (!key) { this.extraProviderStatus.set('Enter an API key first.'); this.extraProviderError.set(true); return; }
+    if (typeof sessionStorage === 'undefined') { this.extraProviderStatus.set('Session storage is unavailable.'); this.extraProviderError.set(true); return; }
+    sessionStorage.setItem(`fresnel-${provider}-api-key`, key);
+    localStorage.setItem('fresnel-active-llm-provider', provider);
+    if (this.extraProviderModel()) localStorage.setItem(`fresnel-${provider}-model`, this.extraProviderModel());
+    this.extraProviderKey.set('');
+    this.extraProviderStatus.set('API key saved for this browser session. It will be cleared when the session ends.');
+    this.extraProviderError.set(false);
+  }
+
+  onExtraProviderChange(value: 'openai' | 'anthropic' | 'deepseek' | 'groq'): void {
+    this.extraProvider.set(value); this.extraProviderModels.set([]); this.extraProviderModel.set('');
+    this.extraProviderKey.set(''); this.extraProviderStatus.set('');
+    if (typeof localStorage !== 'undefined') this.extraProviderModel.set(localStorage.getItem(`fresnel-${value}-model`) || '');
   }
 
   onRepoUrlChange(value: string): void {
