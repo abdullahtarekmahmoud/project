@@ -4,6 +4,8 @@ import { JsonPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
+type RegressionResult = { passed: boolean; status: string; command: string; durationMs: number; exitCode: number | null; output: string; error?: string };
+
 @Component({
   selector: 'app-desktop-workbench',
   standalone: true,
@@ -32,12 +34,16 @@ export class DesktopWorkbenchComponent {
   readonly error = signal('');
   readonly output = signal<unknown>(null);
   readonly diagnostics = signal<unknown>(null);
+  readonly regressionBaseline = signal<RegressionResult | null>(null);
+  readonly regressionCurrent = signal<RegressionResult | null>(null);
+  readonly regressionComparison = signal<{ status: string; durationDeltaMs: number; commandChanged: boolean } | null>(null);
   readonly actions = [
     { id: 'inspect', label: 'Project overview' },
     { id: 'intelligence', label: 'Repository intelligence' },
     { id: 'security', label: 'Security scan' },
     { id: 'secrets', label: 'Secret scan' },
-    { id: 'index', label: 'Build file index' }
+    { id: 'index', label: 'Build file index' },
+    { id: 'regression', label: 'Run regression tests' }
   ] as const;
 
   async loadDiagnostics(): Promise<void> {
@@ -60,7 +66,7 @@ export class DesktopWorkbenchComponent {
     } finally { this.busy.set(false); }
   }
 
-  private message(error: unknown): string {
+  async runRegression(phase: 'baseline' | 'current'): Promise<void> {\n    const root = this.root().trim();\n    if (!root) { this.error.set('Enter the full local project folder path first.'); return; }\n    this.busy.set(true); this.error.set('');\n    try {\n      const result = await firstValueFrom(this.http.post<RegressionResult>('/api/desktop/project/regression', { root }));\n      if (phase === 'baseline') { this.regressionBaseline.set(result); this.regressionCurrent.set(null); this.regressionComparison.set(null); }\n      else {\n        this.regressionCurrent.set(result);\n        const baseline = this.regressionBaseline();\n        if (baseline) this.regressionComparison.set({\n          status: result.passed ? (baseline.passed ? 'passed' : 'recovered') : (baseline.passed ? 'regression' : 'still-failing'),\n          durationDeltaMs: result.durationMs - baseline.durationMs,\n          commandChanged: result.command !== baseline.command\n        });\n      }\n      this.output.set(result);\n    } catch (e) { this.error.set(this.message(e)); }\n    finally { this.busy.set(false); }\n  }\n\n  private message(error: unknown): string {
     const candidate = error as { error?: { error?: string }; message?: string };
     return candidate?.error?.error || candidate?.message || 'Desktop tools are unavailable in this runtime.';
   }
