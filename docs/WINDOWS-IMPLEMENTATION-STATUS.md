@@ -26,3 +26,15 @@ Still required before calling the release complete:
 - Add accessibility, performance comparison, release signing/checksums, and release notes.
 
 No release or production branch has been changed by this work.
+
+## Follow-up hardening pass
+- `server/live-url-probe.js`: follows HTTP redirects manually and validates each destination before requesting it.
+- Redirect loops and chains beyond five redirects are rejected.
+- The live URL guard additionally rejects IPv4 special-purpose/documentation/benchmark/multicast ranges and IPv6 addresses outside global-unicast space.
+- Regression tests cover public-to-private redirects, redirect loops, and reserved address ranges.
+
+## Security boundary still requiring work
+- DNS is resolved and checked again for each redirect hop, but the current Node fetch transport does not pin the validated DNS answer to the socket. A DNS-rebinding race is therefore not fully eliminated. Do not expose this probe as a general-purpose untrusted URL fetch service until address pinning is implemented and verified.
+- The existing Lighthouse CLI adapter launches an external CLI and does not yet provide transport-level DNS pinning or safe redirect control.
+- The desktop project APIs exist, but a complete dedicated Angular workbench for all desktop diagnostics/security/indexing/patch lifecycle actions is not yet verified.
+- Patch application sandboxing/rollback and real Windows 10/11 install/upgrade/uninstall smoke tests remain release gates.
