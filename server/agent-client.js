@@ -2888,7 +2888,7 @@ export function buildCategoriesImproved(commits, runPhase = 'static') {
  * strictly from the Managed Agent output without falling back to pre-canned demo commits.
  */
 export async function startCloudManagedAgentAudit(session, options = {}) {
-  const apiKey = resolveGeminiApiKey();
+  const apiKey = String(options.apiKey || session.apiKey || resolveGeminiApiKey()).trim();
   const isLhr = session.runPhase === 'lhr';
   const repoMeta = session.repo;
 
