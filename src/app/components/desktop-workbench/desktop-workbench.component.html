@@ -38,6 +38,43 @@
       </p>
     }
   </section>
+  <section class="regression-panel" aria-labelledby="lighthouse-title">
+    <h3 id="lighthouse-title">Lighthouse audit &amp; performance comparison</h3>
+    <p>Run a real Lighthouse CLI audit against the published site, then compare scores and Core Web Vitals before and after changes.</p>
+    <label for="workbench-live-url">Published website URL</label>
+    <input id="workbench-live-url" type="url" [ngModel]="liveUrl()" (ngModelChange)="liveUrl.set($event)"
+      placeholder="https://your-site.com" autocomplete="url" />
+    <div class="workbench__actions">
+      <button type="button" (click)="runLighthouse('baseline')" [disabled]="busy()">Capture Lighthouse baseline</button>
+      <button type="button" (click)="runLighthouse('current')" [disabled]="busy() || !lighthouseBaseline()">Run Lighthouse after changes</button>
+    </div>
+    @if (lighthouseError()) { <p class="workbench__error" role="alert">{{ lighthouseError() }}</p> }
+    @if (lighthouseBaseline(); as baseline) {
+      <p class="workbench__status">Baseline captured · Lighthouse {{ baseline.lighthouseVersion }} · {{ baseline.fetchTime }}</p>
+    }
+    @if (lighthouseCurrent(); as current) {
+      <p class="workbench__status">After changes captured · {{ current.fetchTime }}</p>
+    }
+    @if (lighthouseBaseline() && lighthouseCurrent(); as current) {
+      <h4>Category score comparison</h4>
+      <div class="workbench__comparison-grid">
+        @for (id of lighthouseCategoryIds; track id) {
+          <div><strong>{{ current.categories[id]?.title || id }}</strong>
+            <span>{{ ((lighthouseBaseline()!.categories[id]?.score || 0) * 100).toFixed(0) }} → {{ ((current.categories[id]?.score || 0) * 100).toFixed(0) }}</span>
+          </div>
+        }
+      </div>
+      <h4>Performance metrics</h4>
+      <div class="workbench__comparison-grid">
+        @for (id of lighthouseMetricIds; track id) {
+          <div><strong>{{ id }}</strong>
+            <span>{{ lighthouseBaseline()!.metrics[id]?.displayValue || 'N/A' }} → {{ current.metrics[id]?.displayValue || 'N/A' }}</span>
+          </div>
+        }
+      </div>
+    }
+    <p class="workbench__note">Requires Lighthouse CLI and Chrome/Chromium installed on this Windows computer. Fresnel reports an installation error instead of substituting estimated scores.</p>
+  </section>
   @if (busy()) { <p class="workbench__status" role="status">Working…</p> }
   @if (error()) { <p class="workbench__error" role="alert">{{ error() }}</p> }
   @if (diagnostics(); as data) {
