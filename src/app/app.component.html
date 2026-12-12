@@ -99,6 +99,26 @@
           <button type="button" class="ai-settings-danger" (click)="deleteGeminiKey()" [disabled]="geminiBusy()">Remove key</button>
         }
       </div>
+      <div class="ai-model-settings">
+        <div class="ai-model-heading">
+          <h3>Model selection</h3>
+          <button type="button" (click)="loadGeminiModels()" [disabled]="geminiModelsBusy() || (!geminiKeyInput().trim() && !geminiKeyConfigured())">
+            {{ geminiModelsBusy() ? 'Loading…' : 'Fetch available models' }}
+          </button>
+        </div>
+        <p class="ai-settings-help">Fresnel asks Google which Gemini models this API key can use. Models are not hard-coded.</p>
+        @if (geminiModels().length) {
+          <label for="gemini-coding-model">Default model for coding and repository audits</label>
+          <select id="gemini-coding-model" [ngModel]="codingModel()" (ngModelChange)="codingModel.set($event); saveGeminiModelPreferences()">
+            @for (model of geminiModels(); track model.id) { <option [value]="model.id">{{ model.displayName }} · {{ model.id }}</option> }
+          </select>
+          <label for="gemini-quick-model">Default model for lightweight tasks and Lighthouse analysis</label>
+          <select id="gemini-quick-model" [ngModel]="quickModel()" (ngModelChange)="quickModel.set($event); saveGeminiModelPreferences()">
+            @for (model of geminiModels(); track model.id) { <option [value]="model.id">{{ model.displayName }} · {{ model.id }}</option> }
+          </select>
+          <p class="ai-settings-help">Selected models are used by Fresnel's Gemini Interactions requests. If a selected model is unavailable, Fresnel reports the API error rather than silently switching to a different model.</p>
+        }
+      </div>
       @if (geminiStatus()) {
         <p class="ai-settings-status" [class.is-error]="geminiStatusError()" role="status">{{ geminiStatus() }}</p>
       }
