@@ -13,10 +13,10 @@
     "build": "node scripts/build.mjs",
     "watch": "ng build --watch --configuration development",
     "dist:win": "npm run build && electron-builder --win nsis --publish never",
-    "test": "node --test server/server-enhancements.test.js server/local-project-tools.test.js server/regression-runner.test.js server/lighthouse-runner.test.js && tsx --test src/app/utils/audit-helpers.test.ts src/app/utils/architecture-graph.test.ts && npm run test:hardening",
+    "test": "node --test server/server-enhancements.test.js server/gemini-models.test.js server/local-project-tools.test.js server/regression-runner.test.js server/lighthouse-runner.test.js && tsx --test src/app/utils/audit-helpers.test.ts src/app/utils/architecture-graph.test.ts && npm run test:hardening",
     "test:hardening": "node --test server/tests/hardening.test.js",
     "test:all": "npm test",
-    "test:gemini-models": "node --test server/server-enhancements.test.js"
+    "test:gemini-models": "node --test server/gemini-models.test.js"
   },
   "dependencies": {
     "@angular/animations": "^19.2.0",
