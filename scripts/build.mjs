@@ -39,8 +39,8 @@ function buildApp() {
 
   let buildStatus = 0;
   try {
-    const ngBin = path.join(ROOT_DIR, 'node_modules', '.bin', 'ng');
-    const res = spawnSync(ngBin, ['build'], {
+    const ngCli = path.join(ROOT_DIR, 'node_modules', '@angular', 'cli', 'bin', 'ng.js');
+    const res = spawnSync(process.execPath, [ngCli, 'build'], {
       cwd: ROOT_DIR,
       stdio: 'inherit'
     });
