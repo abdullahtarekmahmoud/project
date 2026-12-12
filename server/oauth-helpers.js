@@ -78,7 +78,9 @@ export function getRedirectUri(req, callbackPath = '/auth/callback') {
   }
   const protoHeader = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim();
   const hostHeader = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || 'localhost:3000').trim();
-  const proto = protoHeader === 'https' || !hostHeader.startsWith('localhost') ? 'https' : 'http';
+  const hostName = hostHeader.replace(/^\\[|\\]$/g, '').split(':')[0].toLowerCase();
+  const isLoopbackHost = hostName === 'localhost' || hostName === '127.0.0.1' || hostName === '::1';
+  const proto = protoHeader === 'https' || !isLoopbackHost ? 'https' : 'http';
   return `${proto}://${hostHeader}${callbackPath}`;
 }
 
