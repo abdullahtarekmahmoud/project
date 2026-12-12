@@ -3142,3 +3142,69 @@ export async function startCloudManagedAgentAudit(session, options = {}) {
 
 
 
+
+
+// Provider-neutral static repository audit for OpenAI, Anthropic, DeepSeek and Groq.
+// These APIs do not expose the Gemini Managed Agent workspace, so source files are
+// read through GitHub's repository API and supplied as bounded context to the selected model.
+export async function startExternalProviderAudit(session, options = {}) {
+  const provider = String(options.provider || '').toLowerCase();
+  const apiKey = String(options.apiKey || '').trim();
+  const model = String(options.model || '').trim();
+  const config = {
+    openai: { url: 'https://api.openai.com/v1/chat/completions', kind: 'openai' },
+    deepseek: { url: 'https://api.deepseek.com/chat/completions', kind: 'openai' },
+    groq: { url: 'https://api.groq.com/openai/v1/chat/completions', kind: 'openai' },
+    anthropic: { url: 'https://api.anthropic.com/v1/messages', kind: 'anthropic' }
+  }[provider];
+  session.cloudManagedAgent = { agentHarness: provider, active: true, completed: false, environmentId: null, interactionId: null, error: null };
+  session.steps = [{ index: 0, phase: 'Preparing repository', category: 'Workspace', headline: `Read source files from ${session.repo.fullName}`, narrative: 'Retrieving a bounded set of source files from the selected GitHub repository for static analysis.' }];
+  try {
+    if (!config || !apiKey || !model) throw new Error('Select a supported provider, API key and model.');
+    const repo = session.repo;
+    const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Fresnel-Audit' };
+    const metaRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}`, { headers, signal: AbortSignal.timeout(15000) });
+    if (!metaRes.ok) throw new Error(metaRes.status === 404 ? 'Repository not found or private. Connect GitHub or use a public repository.' : `GitHub repository lookup failed (HTTP ${metaRes.status}).`);
+    const meta = await metaRes.json();
+    const branch = session.branch || meta.default_branch || 'main';
+    const treeRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`, { headers, signal: AbortSignal.timeout(20000) });
+    if (!treeRes.ok) throw new Error(`Unable to read repository tree (HTTP ${treeRes.status}).`);
+    const tree = await treeRes.json();
+    const ignored = new Set(['.png','.jpg','.jpeg','.gif','.webp','.ico','.pdf','.zip','.lock','.woff','.woff2','.ttf','.map','.mp4','.svg']);
+    const candidates = (tree.tree || []).filter(x => x.type === 'blob' && x.size > 0 && x.size <= 18000 && !ignored.has(path.extname(x.path).toLowerCase()) && /\.(html?|css|scss|tsx?|jsx?|vue|svelte|json|ya?ml|md)$/i.test(x.path) && !/(node_modules|dist|build|coverage|vendor|\.git)\//i.test(x.path) && (!session.monorepoPath || x.path.startsWith(session.monorepoPath.replace(/^\/+|\/+$/g,'') + '/')));
+    const selected = candidates.slice(0, 28);
+    if (!selected.length) throw new Error('No readable source files were found in the selected repository path.');
+    const sourceParts = [];
+    let total = 0;
+    for (const item of selected) {
+      if (total > 115000) break;
+      const raw = await fetch(`https://raw.githubusercontent.com/${repo.owner}/${repo.repo}/${encodeURIComponent(branch)}/${item.path.split('/').map(encodeURIComponent).join('/')}`, { signal: AbortSignal.timeout(12000) });
+      if (!raw.ok) continue;
+      const content = (await raw.text()).slice(0, Math.min(item.size, 14000));
+      sourceParts.push(`--- FILE: ${item.path} ---\n${content}`);
+      total += content.length;
+    }
+    if (!sourceParts.length) throw new Error('Could not retrieve source file contents from GitHub.');
+    session.steps.push({ index: session.steps.length, phase: 'Analyzing source', category: 'Code inspection', headline: `Analyze ${sourceParts.length} repository files with ${provider}`, narrative: `Prepared approximately ${total} characters of source context for the selected model.` });
+    const schema = '{"commits":[{"id":"commit-1","category":"performance|accessibility|best-practices|seo|security","categoryLabel":"Performance|Accessibility|Best practices|SEO|Web application security findings","securityContext":"Light","securityPattern":"Common unsafe pattern","ruleId":"rule-id","impact":"High|Medium","title":"Imperative commit title","commitMessage":"fix(scope): concise change","summary":"Past-tense explanation","files":["path/to/file"],"additions":1,"deletions":0,"diff":"diff --git ..."}]}';
+    const prompt = `You are Fresnel, a senior static code auditor. Audit repository ${repo.fullName} on branch ${branch}. Inspect only the source context supplied below. Do not claim to have inspected files not included. Identify concrete, evidence-based fixes across performance, accessibility, best practices, SEO and light web security. Return ONLY valid JSON matching this schema, with 5-8 actionable commits when evidence supports them; never invent line numbers or diffs. Schema: ${schema}\nRepository files:\n${sourceParts.join('\n\n')}\n\nScope: ${session.monorepoPath || 'repository root'}. Strictness: ${session.strictness || 'balanced'}. Ignore: ${(session.ignorePaths || []).join(', ')}.`;
+    let response, output;
+    if (config.kind === 'anthropic') {
+      response = await fetch(config.url, { method: 'POST', headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model, max_tokens: 12000, system: 'You are Fresnel, a precise static code auditor. Output only JSON.', messages: [{ role: 'user', content: prompt }] }), signal: AbortSignal.timeout(120000) });
+    } else {
+      response = await fetch(config.url, { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' }, body: JSON.stringify({ model, temperature: 0.1, messages: [{ role: 'system', content: 'You are Fresnel, a precise static code auditor. Output only JSON.' }, { role: 'user', content: prompt }] }), signal: AbortSignal.timeout(120000) });
+    }
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(String(result?.error?.message || result?.error?.type || `${provider} request failed (HTTP ${response.status}).`).slice(0, 260));
+    output = config.kind === 'anthropic' ? (result.content || []).filter(x => x.type === 'text').map(x => x.text).join('\n') : result.choices?.[0]?.message?.content || '';
+    const extracted = extractAgentCommitsFromOutput(output, repo, session.categories);
+    if (!extracted?.commits?.length) throw new Error('The selected model did not return valid actionable audit commits. Try another model.');
+    session.commits = extracted.commits;
+    session.steps.push({ index: session.steps.length, phase: 'Audit complete', category: 'Complete', headline: `Prepare ${session.commits.length} commits from ${provider}`, narrative: `Completed a bounded static analysis of ${sourceParts.length} source files using ${provider}.` });
+    session.cloudManagedAgent.active = false; session.cloudManagedAgent.completed = true;
+    session.cloudManagedAgent.agentHarness = `${provider} · ${model}`;
+  } catch (error) {
+    session.cloudManagedAgent.active = false; session.cloudManagedAgent.completed = true;
+    session.cloudManagedAgent.error = error?.name === 'TimeoutError' ? 'The provider request timed out.' : (error?.message || 'External provider audit failed.');
+  }
+}
