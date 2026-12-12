@@ -135,7 +135,7 @@
         </div>
         @if (extraProviderModels().length) {
           <label for="extra-ai-model">Model</label>
-          <select id="extra-ai-model" [ngModel]="extraProviderModel()" (ngModelChange)="extraProviderModel.set($event); localStorage.setItem('fresnel-' + extraProvider() + '-model', $event)">
+          <select id="extra-ai-model" [ngModel]="extraProviderModel()" (ngModelChange)="onExtraProviderModelChange($event)">
             @for (model of extraProviderModels(); track model.id) { <option [value]="model.id">{{ model.displayName }} · {{ model.id }}</option> }
           </select>
         }
