@@ -60,8 +60,8 @@
         <h4>Category score comparison</h4>
         <div class="workbench__comparison-grid">
           @for (id of lighthouseCategoryIds; track id) {
-            <div><strong>{{ current.categories[id]?.title || id }}</strong>
-              <span>{{ ((baseline.categories[id]?.score || 0) * 100).toFixed(0) }} → {{ ((current.categories[id]?.score || 0) * 100).toFixed(0) }}</span>
+            <div><strong>{{ current.categories[id].title || id }}</strong>
+              <span>{{ ((baseline.categories[id].score || 0) * 100).toFixed(0) }} → {{ ((current.categories[id].score || 0) * 100).toFixed(0) }}</span>
             </div>
           }
         </div>
