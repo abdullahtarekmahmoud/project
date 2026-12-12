@@ -1889,10 +1889,11 @@ export async function getGenAIClient(apiKey) {
  * mounting the target GitHub repository into /workspace/<repo>.
  */
 export async function createCloudManagedAgentInteraction(opts) {
-  const candidateKeys = [
-    ...(opts.apiKey && isValidApiKey(opts.apiKey) ? [opts.apiKey.trim()] : []),
-    ...resolveGeminiApiKeyCandidates()
-  ].filter((k, idx, arr) => arr.indexOf(k) === idx);
+  // An explicitly supplied user key is authoritative: never silently fall back
+  // to the publisher's environment key if the user's own key is invalid or over quota.
+  const candidateKeys = opts.apiKey
+    ? (isValidApiKey(opts.apiKey) ? [opts.apiKey.trim()] : [])
+    : resolveGeminiApiKeyCandidates();
 
   if (candidateKeys.length === 0) {
     throw new Error('Missing valid GEMINI_API_KEY.');
