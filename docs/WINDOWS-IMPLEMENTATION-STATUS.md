@@ -49,3 +49,12 @@ No release or production branch has been changed by this work.
 - The key is sent to the local Fresnel API only when testing or starting a live audit; the server keeps it only in the in-memory audit session and does not include it in API responses.
 - Gemini connection testing calls `gemini-2.5-flash`; AI audit execution prefers the per-user key, then falls back to configured environment credentials.
 - The feature does not yet implement a multi-provider selector; this release adds Google Gemini BYOK only.
+
+
+## Gemini model discovery and selection
+
+- Added a BYOK model discovery endpoint that retrieves the Gemini models callable by the user's own API key.
+- AI Settings can fetch available models and choose separate defaults for coding/repository audits and lightweight Lighthouse analysis.
+- Model preferences are stored locally; API keys are not stored by the model discovery endpoint.
+- The selected model is sent through the Gemini Interactions API model field. Windows Desktop continues to store the user's key with Electron safeStorage.
+- Validation is included in `server/server-enhancements.test.js` and can be run with `npm run test:gemini-models`.
