@@ -59,3 +59,16 @@ test('safe URL fetch rejects redirect loops and excessive redirects', async () =
     /Redirect loop/
   );
 });
+
+import {isPrivateOrLoopbackHostOrIp} from '../live-url-probe.js';
+
+test('public URL guard blocks reserved IPv4 and non-global IPv6 ranges', () => {
+  for (const address of [
+    '192.0.2.10', '198.18.0.1', '198.51.100.4', '203.0.113.7',
+    '224.0.0.1', '240.0.0.1', '2001:db8::1', 'ff02::1', 'fe80::1'
+  ]) {
+    assert.equal(isPrivateOrLoopbackHostOrIp(address), true, address);
+  }
+  assert.equal(isPrivateOrLoopbackHostOrIp('8.8.8.8'), false);
+  assert.equal(isPrivateOrLoopbackHostOrIp('2606:4700:4700::1111'), false);
+});
