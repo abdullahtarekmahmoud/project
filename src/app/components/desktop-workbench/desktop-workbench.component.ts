@@ -15,6 +15,19 @@ import { firstValueFrom } from 'rxjs';
 export class DesktopWorkbenchComponent {
   private readonly http = inject(HttpClient);
   readonly root = signal('');
+  readonly available = signal(false);
+
+  constructor() { void this.detectDesktopRuntime(); }
+
+  private async detectDesktopRuntime(): Promise<void> {
+    try {
+      const result = await firstValueFrom(this.http.get('/api/desktop/diagnostics'));
+      this.diagnostics.set(result);
+      this.available.set(true);
+    } catch {
+      this.available.set(false);
+    }
+  }
   readonly busy = signal(false);
   readonly error = signal('');
   readonly output = signal<unknown>(null);
