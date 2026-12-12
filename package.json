@@ -11,7 +11,8 @@
     "dev:server": "tsx watch server.ts",
     "dev:client": "ng serve --proxy-config proxy.conf.json",
     "build": "node scripts/build.mjs",
-    "watch": "ng build --watch --configuration development"
+    "watch": "ng build --watch --configuration development",
+    "dist:win": "npm run build && electron-builder --win nsis"
   },
   "dependencies": {
     "@angular/animations": "^19.2.0",
@@ -36,9 +37,49 @@
     "@angular/compiler-cli": "^19.2.0",
     "@types/express": "^4.17.21",
     "@types/node": "^22.0.0",
-    "typescript": "~5.7.2"
+    "typescript": "~5.7.2",
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.fresnel.desktop",
+    "productName": "Fresnel",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "server/**/*",
+      "agent/**/*",
+      "public/**/*",
+      "dist/fresnel/browser/**/*",
+      "package.json",
+      "!**/*.map",
+      "!.env*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Fresnel-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Fresnel"
+    }
   }
 }
