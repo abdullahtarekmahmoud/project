@@ -62,6 +62,7 @@ app.whenReady().then(async () => {
     process.env.HOST = HOST;
     process.env.PORT = String(PORT);
     process.env.NODE_ENV = 'production';
+    process.env.FRESNEL_DESKTOP = '1';
     // Convert the absolute Windows path to a file:// URL before importing an ES module.
     // Dynamic import() does not accept a raw C:\\... filesystem path on Windows.
     const serverEntry = path.join(__dirname, '..', 'server', 'index.js');
