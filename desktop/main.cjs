@@ -1,5 +1,4 @@
-const { app, BrowserWindow, dialog } = require('electron');
-const { spawn } = require('node:child_process');
+const { app, BrowserWindow, dialog, utilityProcess } = require('electron');
 const path = require('node:path');
 const net = require('node:net');
 
@@ -8,16 +7,26 @@ let mainWindow;
 const PORT = Number(process.env.FRESNEL_PORT || 4173);
 const HOST = '127.0.0.1';
 
-function waitForPort(port, timeoutMs = 30000) {
+function waitForPort(port, timeoutMs = 45000) {
   return new Promise((resolve, reject) => {
     const started = Date.now();
+    let settled = false;
     const probe = () => {
+      if (settled) return;
       const socket = net.connect(port, HOST);
-      socket.once('connect', () => { socket.destroy(); resolve(); });
+      socket.once('connect', () => {
+        socket.destroy();
+        settled = true;
+        resolve();
+      });
       socket.once('error', () => {
         socket.destroy();
-        if (Date.now() - started > timeoutMs) reject(new Error('Fresnel server did not start in time.'));
-        else setTimeout(probe, 300);
+        if (Date.now() - started > timeoutMs) {
+          settled = true;
+          reject(new Error('Fresnel local server did not start within 45 seconds.'));
+        } else {
+          setTimeout(probe, 300);
+        }
       });
     };
     probe();
@@ -26,18 +35,32 @@ function waitForPort(port, timeoutMs = 30000) {
 
 async function startServer() {
   const root = app.getAppPath();
-  const entry = path.join(root, 'server.ts');
-  serverProcess = spawn(process.execPath, [entry], {
+  const entry = path.join(root, 'desktop', 'server-entry.js');
+
+  // utilityProcess uses Electron's bundled Node runtime. This avoids spawning
+  // the Electron executable with ELECTRON_RUN_AS_NODE, which may be disabled
+  // by Electron's RunAsNode fuse in packaged Windows builds.
+  serverProcess = utilityProcess.fork(entry, [], {
     cwd: root,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', FRESNEL_DESKTOP: '1', PORT: String(PORT), HOST },
+    env: {
+      ...process.env,
+      FRESNEL_DESKTOP: '1',
+      PORT: String(PORT),
+      HOST
+    },
     stdio: 'ignore',
-    windowsHide: true
+    serviceName: 'Fresnel Local Server'
   });
+
   serverProcess.once('exit', (code) => {
-    if (!app.isQuitting && code && code !== 0) {
-      dialog.showErrorBox('Fresnel server stopped', 'The local Fresnel service stopped unexpectedly. Please restart the app.');
+    if (!app.isQuitting && code !== 0) {
+      dialog.showErrorBox(
+        'Fresnel server stopped',
+        `The local Fresnel service stopped unexpectedly (exit code: ${code}). Please restart the app.`
+      );
     }
   });
+
   await waitForPort(PORT);
 }
 
@@ -65,18 +88,30 @@ app.whenReady().then(async () => {
     await startServer();
     await createWindow();
   } catch (error) {
-    dialog.showErrorBox('Unable to start Fresnel', error.message || String(error));
+    dialog.showErrorBox('Unable to start Fresnel', error?.stack || error?.message || String(error));
     app.quit();
   }
 });
 
 app.on('before-quit', () => {
   app.isQuitting = true;
-  if (serverProcess && !serverProcess.killed) serverProcess.kill();
+  if (serverProcess) {
+    try {
+      serverProcess.kill();
+    } catch {
+      // The utility process may already have exited.
+    }
+  }
 });
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
+
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  if (BrowserWindow.getAllWindows().length === 0) {
+    createWindow().catch((error) => {
+      dialog.showErrorBox('Unable to open Fresnel', error?.stack || String(error));
+    });
+  }
 });
