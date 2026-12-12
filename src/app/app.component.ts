@@ -313,8 +313,10 @@ export class AppComponent {
       } else {
         throw new Error('Secure storage is unavailable.');
       }
-      localStorage.setItem('fresnel-active-llm-provider', provider);
-      if (this.extraProviderModel()) localStorage.setItem(`fresnel-${provider}-model`, this.extraProviderModel());
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('fresnel-active-llm-provider', provider);
+        if (this.extraProviderModel()) localStorage.setItem(`fresnel-${provider}-model`, this.extraProviderModel());
+      }
       this.extraProviderKey.set('');
       this.extraProviderError.set(false);
     } catch (error) {
@@ -327,6 +329,13 @@ export class AppComponent {
     this.extraProvider.set(value); this.extraProviderModels.set([]); this.extraProviderModel.set('');
     this.extraProviderKey.set(''); this.extraProviderStatus.set('');
     if (typeof localStorage !== 'undefined') this.extraProviderModel.set(localStorage.getItem(`fresnel-${value}-model`) || '');
+  }
+
+  onExtraProviderModelChange(value: string): void {
+    this.extraProviderModel.set(value);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`fresnel-${this.extraProvider()}-model`, value);
+    }
   }
 
   onRepoUrlChange(value: string): void {
