@@ -40,6 +40,7 @@ import {
 } from './github-client.js';
 import { probeLiveUrlToLhr } from './live-url-probe.js';
 import { buildDesktopInfo } from './desktop-info.js';
+import { inspectLocalProject, analyzeLocalRepository, scanLocalSecurity } from './local-project-tools.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -553,6 +554,41 @@ export async function handleFresnelApiRequest(req, res) {
         message: 'Direct Gemini proxy access is disabled.'
       }
     });
+    return true;
+  }
+
+  // Windows desktop local-project APIs. Disabled outside the packaged desktop runtime.
+  if (pathname.startsWith('/api/desktop/project/')) {
+    if (process.env.FRESNEL_DESKTOP !== '1') {
+      sendJson(res, 404, { error: 'This capability is available in Fresnel Desktop only.' });
+      return true;
+    }
+    if (!isAllowedOrigin(req.headers?.origin, req)) {
+      sendJson(res, 401, { error: 'Unauthorized origin' });
+      return true;
+    }
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { error: 'Method not allowed' });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const root = String(body.root || '').trim();
+      let result;
+      if (lowerPathname === '/api/desktop/project/inspect') {
+        result = await inspectLocalProject(root, body.path || '.');
+      } else if (lowerPathname === '/api/desktop/project/intelligence') {
+        result = await analyzeLocalRepository(root);
+      } else if (lowerPathname === '/api/desktop/project/security') {
+        result = await scanLocalSecurity(root);
+      } else {
+        sendJson(res, 404, { error: 'Unknown desktop project operation.' });
+        return true;
+      }
+      sendJson(res, 200, result);
+    } catch (error) {
+      sendJson(res, 400, { error: error?.message || 'Unable to inspect local project.' });
+    }
     return true;
   }
 
