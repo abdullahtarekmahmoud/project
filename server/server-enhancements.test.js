@@ -92,3 +92,32 @@ test('applyMonorepoScopeToCommits and analyzePackageJsonDependenciesServer scope
   assert.equal(deps[0].files[0], 'apps/web/package.json');
   assert.equal(repoMeta.isDemo, true);
 });
+
+
+import { buildDesktopInfo } from './desktop-info.js';
+
+test('desktop release metadata is safe, bounded, and validates build identifiers', () => {
+  const info = buildDesktopInfo({
+    version: '1.2.3',
+    commit: 'abcdef1234567890',
+    buildTime: '2026-12-12T08:00:00.000Z',
+    platform: 'win32',
+    architecture: 'x64',
+    nodeVersion: '22.0.0'
+  });
+  assert.equal(info.product, 'Fresnel');
+  assert.equal(info.version, '1.2.3');
+  assert.equal(info.channel, 'desktop');
+  assert.equal(info.build.commit, 'abcdef1234567890');
+  assert.equal(info.build.timestamp, '2026-12-12T08:00:00.000Z');
+  assert.equal(info.platform, 'win32');
+  assert.equal(info.architecture, 'x64');
+
+  const unsafe = buildDesktopInfo({
+    commit: 'not-a-commit',
+    buildTime: 'not-a-date'
+  });
+  assert.equal(unsafe.build.commit, null);
+  assert.equal(unsafe.build.timestamp, null);
+  assert.equal(JSON.stringify(unsafe).includes('C:\\\\Users'), false);
+});
