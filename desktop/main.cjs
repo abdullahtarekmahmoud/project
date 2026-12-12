@@ -1,67 +1,37 @@
-const { app, BrowserWindow, dialog, utilityProcess } = require('electron');
+const { app, BrowserWindow, dialog } = require('electron');
 const path = require('node:path');
-const net = require('node:net');
 
-let serverProcess;
 let mainWindow;
+let localServer;
 const PORT = Number(process.env.FRESNEL_PORT || 4173);
 const HOST = '127.0.0.1';
 
-function waitForPort(port, timeoutMs = 45000) {
-  return new Promise((resolve, reject) => {
-    const started = Date.now();
-    let settled = false;
-    const probe = () => {
-      if (settled) return;
-      const socket = net.connect(port, HOST);
-      socket.once('connect', () => {
-        socket.destroy();
-        settled = true;
-        resolve();
-      });
-      socket.once('error', () => {
-        socket.destroy();
-        if (Date.now() - started > timeoutMs) {
-          settled = true;
-          reject(new Error('Fresnel local server did not start within 45 seconds.'));
-        } else {
-          setTimeout(probe, 300);
-        }
-      });
-    };
-    probe();
-  });
-}
-
 async function startServer() {
   const root = app.getAppPath();
-  const entry = path.join(root, 'desktop', 'server-entry.mjs');
+  process.env.FRESNEL_DESKTOP = '1';
+  process.env.PORT = String(PORT);
+  process.env.HOST = HOST;
 
-  // utilityProcess uses Electron's bundled Node runtime. This avoids spawning
-  // the Electron executable with ELECTRON_RUN_AS_NODE, which may be disabled
-  // by Electron's RunAsNode fuse in packaged Windows builds.
-  serverProcess = utilityProcess.fork(entry, [], {
-    cwd: root,
-    env: {
-      ...process.env,
-      FRESNEL_DESKTOP: '1',
-      PORT: String(PORT),
-      HOST
-    },
-    stdio: 'ignore',
-    serviceName: 'Fresnel Local Server'
+  // Run the backend in Electron's main process. This avoids child-process
+  // startup and ASAR path issues in packaged Windows applications.
+  const serverModulePath = path.join(root, 'server', 'index.js');
+  const { startFresnelServer } = await import(serverModulePath);
+
+  localServer = startFresnelServer(PORT, HOST);
+
+  await new Promise((resolve, reject) => {
+    if (localServer.listening) return resolve();
+    const onError = (error) => {
+      localServer.off('listening', onListening);
+      reject(error);
+    };
+    const onListening = () => {
+      localServer.off('error', onError);
+      resolve();
+    };
+    localServer.once('error', onError);
+    localServer.once('listening', onListening);
   });
-
-  serverProcess.once('exit', (code) => {
-    if (!app.isQuitting && code !== 0) {
-      dialog.showErrorBox(
-        'Fresnel server stopped',
-        `The local Fresnel service stopped unexpectedly (exit code: ${code}). Please restart the app.`
-      );
-    }
-  });
-
-  await waitForPort(PORT);
 }
 
 async function createWindow() {
@@ -94,13 +64,8 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
-  app.isQuitting = true;
-  if (serverProcess) {
-    try {
-      serverProcess.kill();
-    } catch {
-      // The utility process may already have exited.
-    }
+  if (localServer?.listening) {
+    localServer.close();
   }
 });
 
