@@ -186,6 +186,13 @@ export class AuditService {
     return { headers: { 'x-client-id': this.clientId } };
   }
 
+  async getProviderApiKey(provider: string): Promise<string> {
+    try {
+      if (typeof window !== 'undefined' && window.fresnelSecureStore?.getProviderKey) return await window.fresnelSecureStore.getProviderKey(provider);
+      return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(`fresnel-${provider}-api-key`) || '' : '';
+    } catch { return ''; }
+  }
+
   async getGeminiApiKey(): Promise<string> {
     try {
       if (typeof window !== 'undefined' && window.fresnelSecureStore) {
@@ -530,7 +537,8 @@ export class AuditService {
     this.directPrError.set(null);
 
     const ignoreList = parseIgnorePathPatterns(this.ignorePathsInput());
-    const apiKey = await this.getGeminiApiKey();
+    const provider = typeof localStorage !== 'undefined' ? localStorage.getItem('fresnel-active-llm-provider') || 'gemini' : 'gemini';
+    const apiKey = provider === 'gemini' ? await this.getGeminiApiKey() : await this.getProviderApiKey(provider);
     const response = await firstValueFrom(
       this.http.post<AuditSession>(
         '/api/audit/start',
@@ -544,7 +552,8 @@ export class AuditService {
           ignorePaths: ignoreList,
           packageJsonText: this.packageJsonInput().trim(),
           apiKey,
-          model: typeof localStorage !== 'undefined' ? localStorage.getItem('fresnel-gemini-coding-model') || '' : '',
+          provider,
+          model: typeof localStorage !== 'undefined' ? (localStorage.getItem(provider === 'gemini' ? 'fresnel-gemini-coding-model' : `fresnel-${provider}-model`) || '') : '',
           categories: ['performance', 'accessibility', 'best-practices', 'seo', 'security']
         },
         this.apiOptions()
