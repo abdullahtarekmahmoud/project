@@ -18,6 +18,26 @@
       <button type="button" (click)="run(action.id)" [disabled]="busy()">{{ action.label }}</button>
     }
   </div>
+  <section class="regression-panel" aria-labelledby="regression-title">
+    <h3 id="regression-title">Regression testing</h3>
+    <p>Run the detected test command before and after AI changes. Fresnel compares pass/fail status and execution time.</p>
+    <div class="workbench__actions">
+      <button type="button" (click)="runRegression('baseline')" [disabled]="busy()">1. Capture baseline</button>
+      <button type="button" (click)="runRegression('current')" [disabled]="busy() || !regressionBaseline()">2. Run after changes</button>
+    </div>
+    @if (regressionBaseline(); as baseline) {
+      <p class="workbench__status">Baseline: {{ baseline.status }} · {{ baseline.command }} · {{ (baseline.durationMs / 1000).toFixed(1) }}s</p>
+    }
+    @if (regressionCurrent(); as current) {
+      <p class="workbench__status">After changes: {{ current.status }} · {{ current.command }} · {{ (current.durationMs / 1000).toFixed(1) }}s</p>
+    }
+    @if (regressionComparison(); as comparison) {
+      <p class="workbench__comparison" [class.is-regression]="comparison.status === 'regression'">
+        Comparison: {{ comparison.status }} · runtime delta {{ (comparison.durationDeltaMs / 1000).toFixed(1) }}s
+        @if (comparison.commandChanged) { · detected test command changed }
+      </p>
+    }
+  </section>
   @if (busy()) { <p class="workbench__status" role="status">Working…</p> }
   @if (error()) { <p class="workbench__error" role="alert">{{ error() }}</p> }
   @if (diagnostics(); as data) {
