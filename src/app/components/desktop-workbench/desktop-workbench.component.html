@@ -55,23 +55,25 @@
     @if (lighthouseCurrent(); as current) {
       <p class="workbench__status">After changes captured · {{ current.fetchTime }}</p>
     }
-    @if (lighthouseBaseline() && lighthouseCurrent(); as current) {
-      <h4>Category score comparison</h4>
-      <div class="workbench__comparison-grid">
-        @for (id of lighthouseCategoryIds; track id) {
-          <div><strong>{{ current.categories[id]?.title || id }}</strong>
-            <span>{{ ((lighthouseBaseline()!.categories[id]?.score || 0) * 100).toFixed(0) }} → {{ ((current.categories[id]?.score || 0) * 100).toFixed(0) }}</span>
-          </div>
-        }
-      </div>
-      <h4>Performance metrics</h4>
-      <div class="workbench__comparison-grid">
-        @for (id of lighthouseMetricIds; track id) {
-          <div><strong>{{ id }}</strong>
-            <span>{{ lighthouseBaseline()!.metrics[id]?.displayValue || 'N/A' }} → {{ current.metrics[id]?.displayValue || 'N/A' }}</span>
-          </div>
-        }
-      </div>
+    @if (lighthouseBaseline(); as baseline) {
+      @if (lighthouseCurrent(); as current) {
+        <h4>Category score comparison</h4>
+        <div class="workbench__comparison-grid">
+          @for (id of lighthouseCategoryIds; track id) {
+            <div><strong>{{ current.categories[id]?.title || id }}</strong>
+              <span>{{ ((baseline.categories[id]?.score || 0) * 100).toFixed(0) }} → {{ ((current.categories[id]?.score || 0) * 100).toFixed(0) }}</span>
+            </div>
+          }
+        </div>
+        <h4>Performance metrics</h4>
+        <div class="workbench__comparison-grid">
+          @for (id of lighthouseMetricIds; track id) {
+            <div><strong>{{ id }}</strong>
+              <span>{{ baseline.metrics[id]?.displayValue || 'N/A' }} → {{ current.metrics[id]?.displayValue || 'N/A' }}</span>
+            </div>
+          }
+        </div>
+      }
     }
     <p class="workbench__note">Requires Lighthouse CLI and Chrome/Chromium installed on this Windows computer. Fresnel reports an installation error instead of substituting estimated scores.</p>
   </section>
