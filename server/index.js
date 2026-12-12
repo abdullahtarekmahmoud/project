@@ -22,7 +22,8 @@ import {
   analyzeLighthouseReportJson,
   resolveGeminiApiKey,
   loadAgentFiles,
-  startCloudManagedAgentAudit
+  startCloudManagedAgentAudit,
+  startExternalProviderAudit
 } from './agent-client.js';
 import {
   clearGitHubSession,
@@ -1061,7 +1062,8 @@ export async function handleFresnelApiRequest(req, res) {
       ignorePaths,
       packageJsonText,
       apiKey: typeof body.apiKey === 'string' ? body.apiKey.trim().slice(0, 512) : '',
-      model: typeof body.model === 'string' && /^gemini[-a-zA-Z0-9._]*$/.test(body.model) ? body.model : '',
+      provider: ['gemini','openai','anthropic','deepseek','groq'].includes(String(body.provider || 'gemini').toLowerCase()) ? String(body.provider || 'gemini').toLowerCase() : 'gemini',
+      model: typeof body.model === 'string' ? body.model.trim().slice(0, 160) : '',
       categories,
       commits,
       steps,
@@ -1075,7 +1077,8 @@ export async function handleFresnelApiRequest(req, res) {
 
     // When mode === 'live', trigger the Managed Agent audit
     if (mode === 'live') {
-      void startCloudManagedAgentAudit(session, { apiKey: session.apiKey, model: session.model });
+      if (session.provider === 'gemini') void startCloudManagedAgentAudit(session, { apiKey: session.apiKey, model: session.model });
+      else void startExternalProviderAudit(session, { provider: session.provider, apiKey: session.apiKey, model: session.model });
     }
 
     sendJson(res, 201, computeSessionState(session));
