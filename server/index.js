@@ -648,7 +648,7 @@ export async function handleFresnelApiRequest(req, res) {
     return true;
   }
 
-  // User-provided Gemini API key validation. The key is never persisted or logged here.
+  // User-provided Gemini API key validation. Keys are never persisted to disk or logged.
   if (req.method === 'POST' && lowerPathname === '/api/gemini/test') {
     if (!isAllowedOrigin(req.headers?.origin, req)) {
       sendJson(res, 401, { error: 'Unauthorized origin' });
