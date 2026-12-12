@@ -300,23 +300,27 @@ export class AppComponent {
     finally { this.extraProviderBusy.set(false); }
   }
 
-  saveExtraProviderKey(): void {
+  async saveExtraProviderKey(): Promise<void> {
     const provider = this.extraProvider(), key = this.extraProviderKey().trim();
     if (!key) { this.extraProviderStatus.set('Enter an API key first.'); this.extraProviderError.set(true); return; }
-    if (typeof sessionStorage === 'undefined') { this.extraProviderStatus.set('Session storage is unavailable.'); this.extraProviderError.set(true); return; }
-    if (typeof window !== 'undefined' && window.fresnelSecureStore?.setProviderKey) {
-      void window.fresnelSecureStore.setProviderKey(provider, key).then(() => {
+    try {
+      if (typeof window !== 'undefined' && window.fresnelSecureStore?.setProviderKey) {
+        await window.fresnelSecureStore.setProviderKey(provider, key);
         this.extraProviderStatus.set('API key encrypted and saved on this Windows device.');
-      }).catch(() => { this.extraProviderStatus.set('Unable to save the encrypted API key.'); this.extraProviderError.set(true); });
-    } else {
-      sessionStorage.setItem(`fresnel-${provider}-api-key`, key);
-      this.extraProviderStatus.set('API key saved for this browser session.');
+      } else if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(`fresnel-${provider}-api-key`, key);
+        this.extraProviderStatus.set('API key saved for this browser session.');
+      } else {
+        throw new Error('Secure storage is unavailable.');
+      }
+      localStorage.setItem('fresnel-active-llm-provider', provider);
+      if (this.extraProviderModel()) localStorage.setItem(`fresnel-${provider}-model`, this.extraProviderModel());
+      this.extraProviderKey.set('');
+      this.extraProviderError.set(false);
+    } catch (error) {
+      this.extraProviderStatus.set(error instanceof Error ? error.message : 'Unable to save the provider API key.');
+      this.extraProviderError.set(true);
     }
-    localStorage.setItem('fresnel-active-llm-provider', provider);
-    if (this.extraProviderModel()) localStorage.setItem(`fresnel-${provider}-model`, this.extraProviderModel());
-    this.extraProviderKey.set('');
-    this.extraProviderStatus.set('API key saved.');
-    this.extraProviderError.set(false);
   }
 
   onExtraProviderChange(value: 'openai' | 'anthropic' | 'deepseek' | 'groq'): void {
