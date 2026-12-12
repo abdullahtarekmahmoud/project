@@ -16,7 +16,7 @@ function readGeminiKey() {
     return safeStorage.decryptString(encrypted);
   } catch { return ''; }
 }
-ipcMain.handle('fresnel:gemini-key:get', () => ({ configured: Boolean(readGeminiKey()) }));
+ipcMain.handle('fresnel:gemini-key:get', () => readGeminiKey());
 ipcMain.handle('fresnel:gemini-key:set', (_event, value) => {
   const key = typeof value === 'string' ? value.trim() : '';
   if (!key || key.length > 512) throw new Error('Enter a valid Gemini API key.');
