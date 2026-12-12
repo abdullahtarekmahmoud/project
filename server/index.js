@@ -41,6 +41,10 @@ import {
 import { probeLiveUrlToLhr } from './live-url-probe.js';
 import { buildDesktopInfo } from './desktop-info.js';
 import { inspectLocalProject, analyzeLocalRepository, scanLocalSecurity } from './local-project-tools.js';
+import { getDiagnostics } from './diagnostics.js';
+import { indexRepository } from './repository-indexer.js';
+import { scanSecrets } from './security-scanner.js';
+import { validatePatchPaths } from './patch-validator.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -581,6 +585,10 @@ export async function handleFresnelApiRequest(req, res) {
         result = await analyzeLocalRepository(root);
       } else if (lowerPathname === '/api/desktop/project/security') {
         result = await scanLocalSecurity(root);
+      } else if (lowerPathname === '/api/desktop/project/index') {
+        result = indexRepository(root);
+      } else if (lowerPathname === '/api/desktop/project/secrets') {
+        result = scanSecrets(root);
       } else {
         sendJson(res, 404, { error: 'Unknown desktop project operation.' });
         return true;
@@ -589,6 +597,16 @@ export async function handleFresnelApiRequest(req, res) {
     } catch (error) {
       sendJson(res, 400, { error: error?.message || 'Unable to inspect local project.' });
     }
+    return true;
+  }
+
+  // Desktop diagnostics are deliberately available only to the packaged local runtime.
+  if (req.method === 'GET' && lowerPathname === '/api/desktop/diagnostics') {
+    if (process.env.FRESNEL_DESKTOP !== '1' || !isAllowedOrigin(req.headers?.origin, req)) {
+      sendJson(res, 404, { error: 'Desktop diagnostics are unavailable.' });
+      return true;
+    }
+    sendJson(res, 200, getDiagnostics());
     return true;
   }
 
@@ -1013,6 +1031,12 @@ export async function handleFresnelApiRequest(req, res) {
       ? commitsParam.split(',').filter(Boolean)
       : session.commits.map((c) => c.id);
     const patchContent = generateGitFormatPatch(session, selectedCommitIds);
+    const patchPaths = [...patchContent.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)].flatMap(match => [match[1], match[2]]);
+    const patchValidation = validatePatchPaths(patchPaths);
+    if (!patchValidation.valid) {
+      sendJson(res, 400, { error: 'Generated patch failed path validation.' });
+      return true;
+    }
     const suffix = session.runPhase === 'lhr' ? 'lhr-fixes' : 'code-audit';
     const filename = `fresnel-${session.repo.repo}-${suffix}.patch`;
 
@@ -1038,6 +1062,12 @@ export async function handleFresnelApiRequest(req, res) {
     const body = await readJsonBody(req);
     const selectedCommitIds = body.selectedCommitIds || session.commits.map((c) => c.id);
     const patchContent = generateGitFormatPatch(session, selectedCommitIds);
+    const patchPaths = [...patchContent.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)].flatMap(match => [match[1], match[2]]);
+    const patchValidation = validatePatchPaths(patchPaths);
+    if (!patchValidation.valid) {
+      sendJson(res, 400, { error: 'Generated patch failed path validation.' });
+      return true;
+    }
     const suffix = session.runPhase === 'lhr' ? 'lhr-fixes' : 'code-audit';
     const filename = `fresnel-${session.repo.repo}-${suffix}.patch`;
     const rawCidHdr = typeof req.headers?.['x-client-id'] === 'string' ? req.headers['x-client-id'].trim() : '';
