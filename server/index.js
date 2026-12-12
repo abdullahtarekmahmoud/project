@@ -1167,7 +1167,7 @@ export async function handleFresnelRequest(req, res) {
 
 export function startFresnelServer(port = PORT, host = HOST) {
   cleanupLegacyVanillaFiles();
-  void ensureAngularBuild();
+  if (process.env.FRESNEL_DESKTOP !== '1') void ensureAngularBuild();
   const server = http.createServer(handleFresnelRequest);
   server.listen(port, host, () => {
     console.log(`[Fresnel] Managed Agent Server listening at http://${host}:${port}`);
