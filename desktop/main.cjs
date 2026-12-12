@@ -35,7 +35,7 @@ function waitForPort(port, timeoutMs = 45000) {
 
 async function startServer() {
   const root = app.getAppPath();
-  const entry = path.join(root, 'desktop', 'server-entry.js');
+  const entry = path.join(root, 'desktop', 'server-entry.mjs');
 
   // utilityProcess uses Electron's bundled Node runtime. This avoids spawning
   // the Electron executable with ELECTRON_RUN_AS_NODE, which may be disabled
