@@ -37,6 +37,8 @@ export class DesktopWorkbenchComponent {
   readonly regressionBaseline = signal<RegressionResult | null>(null);
   readonly regressionCurrent = signal<RegressionResult | null>(null);
   readonly regressionComparison = signal<{ status: string; durationDeltaMs: number; commandChanged: boolean } | null>(null);\n  readonly liveUrl = signal('');\n  readonly lighthouseBaseline = signal<LighthouseResult | null>(null);\n  readonly lighthouseCurrent = signal<LighthouseResult | null>(null);\n  readonly lighthouseError = signal('');
+  readonly lighthouseCategoryIds = ['performance', 'accessibility', 'best-practices', 'seo'];
+  readonly lighthouseMetricIds = ['FCP', 'LCP', 'TBT', 'CLS', 'SI', 'INP'];
   readonly actions = [
     { id: 'inspect', label: 'Project overview' },
     { id: 'intelligence', label: 'Repository intelligence' },
