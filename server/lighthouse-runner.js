@@ -1,21 +1,8 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
+import { validatePublicHttpUrl } from './live-url-probe.js';
 
-function assertPublicHttpUrl(raw) {
-  const url = new URL(raw);
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    throw new Error('Only public HTTP(S) URLs are supported.');
-  }
-  const host = url.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
-      host === '::1' || /^127\./.test(host) || /^10\./.test(host) ||
-      /^192\.168\./.test(host) || /^169\.254\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)) {
-    throw new Error('Private and loopback targets are not allowed.');
-  }
-  return url;
-}
 
 function metric(audits, id) {
   const item = audits?.[id];
@@ -26,9 +13,10 @@ function metric(audits, id) {
   } : null;
 }
 
-export function runLighthouse(rawUrl, { outputDir, timeoutMs = 180000, executable } = {}) {
-  const url = assertPublicHttpUrl(rawUrl);
+export async function runLighthouse(rawUrl, { outputDir, timeoutMs = 180000, executable } = {}) {
   if (!outputDir) throw new Error('An output directory is required.');
+  const validated = await validatePublicHttpUrl(rawUrl);
+  const url = new URL(validated.url);
   const out = path.resolve(outputDir);
   fs.mkdirSync(out, { recursive: true });
   const reportPath = path.join(out, 'lighthouse-' + Date.now() + '.json');
