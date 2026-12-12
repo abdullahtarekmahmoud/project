@@ -661,7 +661,7 @@ export async function handleFresnelApiRequest(req, res) {
         sendJson(res, 400, { ok: false, error: 'Enter a valid Gemini API key.' });
         return true;
       }
-      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply with OK.' }] }] }),
@@ -673,7 +673,7 @@ export async function handleFresnelApiRequest(req, res) {
         sendJson(res, 400, { ok: false, error: String(message).slice(0, 240) });
         return true;
       }
-      sendJson(res, 200, { ok: true, model: 'gemini-2.5-flash' });
+      sendJson(res, 200, { ok: true, model: 'gemini-3.5-flash-lite' });
     } catch (error) {
       sendJson(res, 502, { ok: false, error: error?.name === 'TimeoutError' ? 'Gemini connection timed out.' : 'Unable to reach Gemini. Check your connection.' });
     }
