@@ -51,6 +51,10 @@
   </div>
 
   <div class="topbar__right">
+    <button type="button" class="ai-settings-btn" (click)="openAiSettings()" [attr.aria-expanded]="aiSettingsOpen()">
+      AI Settings
+      @if (geminiKeyConfigured()) { <span class="ai-settings-dot" aria-label="Gemini key saved"></span> }
+    </button>
     <button
       type="button"
       class="icon-pill-btn"
@@ -68,6 +72,40 @@
     </button>
   </div>
 </header>
+
+@if (aiSettingsOpen()) {
+  <section class="ai-settings-panel" aria-labelledby="ai-settings-title">
+    <div class="ai-settings-card">
+      <div class="ai-settings-heading">
+        <div>
+          <p class="ai-settings-eyebrow">AI PROVIDER</p>
+          <h2 id="ai-settings-title">Google Gemini</h2>
+          <p>Use your own Gemini API key. Fresnel does not provide or charge for this key.</p>
+        </div>
+        <button type="button" class="ai-settings-close" (click)="aiSettingsOpen.set(false)" aria-label="Close AI settings">×</button>
+      </div>
+      @if (geminiKeyConfigured()) {
+        <p class="ai-key-saved">A Gemini API key is saved on this device. The key itself is never displayed.</p>
+      }
+      <label for="gemini-api-key">Gemini API key</label>
+      <input id="gemini-api-key" type="password" autocomplete="new-password" spellcheck="false"
+        placeholder="Paste your Gemini API key"
+        [ngModel]="geminiKeyInput()" (ngModelChange)="geminiKeyInput.set($event)" />
+      <p class="ai-settings-help">Get a key from Google AI Studio. Your key is sent only to this Fresnel instance and Google Gemini when you run AI features.</p>
+      <div class="ai-settings-actions">
+        <button type="button" (click)="testGeminiKey()" [disabled]="geminiBusy() || !geminiKeyInput().trim()">Test connection</button>
+        <button type="button" class="ai-settings-primary" (click)="saveGeminiKey()" [disabled]="geminiBusy() || !geminiKeyInput().trim()">Save key</button>
+        @if (geminiKeyConfigured()) {
+          <button type="button" class="ai-settings-danger" (click)="deleteGeminiKey()" [disabled]="geminiBusy()">Remove key</button>
+        }
+      </div>
+      @if (geminiStatus()) {
+        <p class="ai-settings-status" [class.is-error]="geminiStatusError()" role="status">{{ geminiStatus() }}</p>
+      }
+      <p class="ai-settings-footnote">Windows Desktop encrypts the key using Electron safeStorage backed by the operating system. Browser mode keeps it in session storage only. Never share your API key.</p>
+    </div>
+  </section>
+}
 
 <main
   id="app-stage"
