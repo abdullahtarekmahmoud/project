@@ -39,7 +39,10 @@ jobs:
         run: npm test
 
       - name: Verify packaged application metadata
-        run: node --check electron/main.cjs
+        run: |
+          node --check electron/main.cjs
+          node --check server/agent-client.js
+          node --check server/index.js
 
       - name: Build Angular and Windows installer
         run: npm run dist:win
