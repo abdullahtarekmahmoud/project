@@ -39,12 +39,17 @@ function buildApp() {
 
   let buildStatus = 0;
   try {
-    const ngBin = path.join(ROOT_DIR, 'node_modules', '.bin', 'ng');
-    const res = spawnSync(ngBin, ['build'], {
+    // Invoke Angular CLI through Node so this works on both Windows and Unix runners.
+    const ngEntrypoint = path.join(ROOT_DIR, 'node_modules', '@angular', 'cli', 'bin', 'ng.js');
+    const res = spawnSync(process.execPath, [ngEntrypoint, 'build'], {
       cwd: ROOT_DIR,
       stdio: 'inherit'
     });
     buildStatus = res.status ?? 1;
+    if (res.error) {
+      console.error(res.error);
+      buildStatus = 1;
+    }
   } finally {
     if (angularConfig?.projects?.fresnel?.architect?.build?.options) {
       angularConfig.projects.fresnel.architect.build.options.outputMode = 'server';
