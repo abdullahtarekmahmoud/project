@@ -1,0 +1,31 @@
+<section class="workbench" aria-labelledby="desktop-workbench-title">
+  <div class="workbench__head">
+    <div>
+      <p class="eyebrow">WINDOWS DESKTOP</p>
+      <h2 id="desktop-workbench-title">Local project workbench</h2>
+      <p>Inspect a project folder on this computer. Scans are read-only.</p>
+    </div>
+    <button type="button" (click)="loadDiagnostics()" [disabled]="busy()">System diagnostics</button>
+  </div>
+
+  <label for="desktop-project-root">Project folder path</label>
+  <input id="desktop-project-root" type="text" [ngModel]="root()" (ngModelChange)="root.set($event)"
+    placeholder="C:\Users\you\Projects\my-app" autocomplete="off" spellcheck="false" />
+
+  <div class="workbench__actions">
+    @for (action of actions; track action.id) {
+      <button type="button" (click)="run(action.id)" [disabled]="busy()">{{ action.label }}</button>
+    }
+  </div>
+  @if (busy()) { <p class="workbench__status" role="status">Working…</p> }
+  @if (error()) { <p class="workbench__error" role="alert">{{ error() }}</p> }
+  @if (diagnostics(); as data) {
+    <h3>System diagnostics</h3>
+    <pre>{{ data | json }}</pre>
+  }
+  @if (output(); as data) {
+    <h3>Tool result</h3>
+    <pre>{{ data | json }}</pre>
+  }
+  <p class="workbench__note">This workbench is available in the packaged Fresnel Desktop app. Browser-only deployments do not have access to local folders.</p>
+</section>
