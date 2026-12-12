@@ -66,7 +66,31 @@ export class DesktopWorkbenchComponent {
     } finally { this.busy.set(false); }
   }
 
-  async runRegression(phase: 'baseline' | 'current'): Promise<void> {\n    const root = this.root().trim();\n    if (!root) { this.error.set('Enter the full local project folder path first.'); return; }\n    this.busy.set(true); this.error.set('');\n    try {\n      const result = await firstValueFrom(this.http.post<RegressionResult>('/api/desktop/project/regression', { root }));\n      if (phase === 'baseline') { this.regressionBaseline.set(result); this.regressionCurrent.set(null); this.regressionComparison.set(null); }\n      else {\n        this.regressionCurrent.set(result);\n        const baseline = this.regressionBaseline();\n        if (baseline) this.regressionComparison.set({\n          status: result.passed ? (baseline.passed ? 'passed' : 'recovered') : (baseline.passed ? 'regression' : 'still-failing'),\n          durationDeltaMs: result.durationMs - baseline.durationMs,\n          commandChanged: result.command !== baseline.command\n        });\n      }\n      this.output.set(result);\n    } catch (e) { this.error.set(this.message(e)); }\n    finally { this.busy.set(false); }\n  }\n\n  private message(error: unknown): string {
+  async runRegression(phase: 'baseline' | 'current'): Promise<void> {
+    const root = this.root().trim();
+    if (!root) { this.error.set('Enter the full local project folder path first.'); return; }
+    this.busy.set(true); this.error.set('');
+    try {
+      const result = await firstValueFrom(this.http.post<RegressionResult>('/api/desktop/project/regression', { root }));
+      if (phase === 'baseline') {
+        this.regressionBaseline.set(result);
+        this.regressionCurrent.set(null);
+        this.regressionComparison.set(null);
+      } else {
+        this.regressionCurrent.set(result);
+        const baseline = this.regressionBaseline();
+        if (baseline) this.regressionComparison.set({
+          status: result.passed ? (baseline.passed ? 'passed' : 'recovered') : (baseline.passed ? 'regression' : 'still-failing'),
+          durationDeltaMs: result.durationMs - baseline.durationMs,
+          commandChanged: result.command !== baseline.command
+        });
+      }
+      this.output.set(result);
+    } catch (e) { this.error.set(this.message(e)); }
+    finally { this.busy.set(false); }
+  }
+
+  private message(error: unknown): string {
     const candidate = error as { error?: { error?: string }; message?: string };
     return candidate?.error?.error || candidate?.message || 'Desktop tools are unavailable in this runtime.';
   }
