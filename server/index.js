@@ -49,7 +49,8 @@ import { getDiagnostics } from './diagnostics.js';
 import { indexRepository } from './repository-indexer.js';
 import { scanSecrets } from './security-scanner.js';
 import { validatePatchPaths } from './patch-validator.js';
-import { normalizeGeminiModels } from './gemini-models.js';\nimport { getFeatureRegistry } from './feature-registry.js';
+import { normalizeGeminiModels } from './gemini-models.js';
+import { getFeatureRegistry } from './feature-registry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -553,7 +554,14 @@ function computeSessionState(session) {
 export async function handleFresnelApiRequest(req, res) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = url.pathname;
-  const lowerPathname = pathname.toLowerCase();\n\n  if (pathname === '/api/features' && req.method === 'GET') {\n    sendJson(res, 200, getFeatureRegistry());\n    return true;\n  }\n\n
+  const lowerPathname = pathname.toLowerCase();
+
+  if (pathname === '/api/features' && req.method === 'GET') {
+    sendJson(res, 200, getFeatureRegistry());
+    return true;
+  }
+
+
 
   // 0. Wildcard Gemini proxy disabled (audit endpoints run server-side via /api/audit/*)
   if (lowerPathname.startsWith('/api/gemini/v1beta/')) {
