@@ -7,7 +7,7 @@ const HOST = '127.0.0.1';
 let server;
 let mainWindow;
 
-// Prevent duplicate desktop servers/windows when the user launches the app twice.
+// Desktop release lifecycle: one server instance, one primary window, and focus-on-relaunch.
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) app.quit();
 app.on('second-instance', () => {
