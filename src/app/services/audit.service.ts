@@ -186,6 +186,20 @@ export class AuditService {
     return { headers: { 'x-client-id': this.clientId } };
   }
 
+  private async getGeminiApiKey(): Promise<string> {
+    try {
+      if (typeof window !== 'undefined' && window.fresnelSecureStore) {
+        return await window.fresnelSecureStore.getGeminiKey();
+      }
+      if (typeof sessionStorage !== 'undefined') {
+        return sessionStorage.getItem('fresnel-gemini-api-key') || '';
+      }
+    } catch {
+      return '';
+    }
+    return '';
+  }
+
   readonly step = signal<FlowStep>(1);
   readonly isTransitioning = signal<boolean>(false);
   readonly theme = signal<'light' | 'dark'>('light');
@@ -516,6 +530,7 @@ export class AuditService {
     this.directPrError.set(null);
 
     const ignoreList = parseIgnorePathPatterns(this.ignorePathsInput());
+    const apiKey = await this.getGeminiApiKey();
     const response = await firstValueFrom(
       this.http.post<AuditSession>(
         '/api/audit/start',
@@ -528,6 +543,7 @@ export class AuditService {
           strictness: this.strictness(),
           ignorePaths: ignoreList,
           packageJsonText: this.packageJsonInput().trim(),
+          apiKey,
           categories: ['performance', 'accessibility', 'best-practices', 'seo', 'security']
         },
         this.apiOptions()
@@ -686,12 +702,14 @@ export class AuditService {
     this.stopPolling();
     this.isPatchDrawerOpen.set(false);
     const currentId = this.session()?.id || 'demo';
+    const apiKey = await this.getGeminiApiKey();
 
     const response = await firstValueFrom(
       this.http.post<AuditSession>(
         `/api/audit/${currentId}/lhr-start`,
         {
-          lhrJson: this.lhrJsonInput() || DEFAULT_SAMPLE_LHR_JSON
+          lhrJson: this.lhrJsonInput() || DEFAULT_SAMPLE_LHR_JSON,
+          apiKey
         },
         this.apiOptions()
       )
