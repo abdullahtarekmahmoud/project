@@ -1,4 +1,5 @@
-const { app, BrowserWindow, shell, dialog } = require('electron');
+const { app, BrowserWindow, shell, dialog, ipcMain, safeStorage } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -6,6 +7,28 @@ const PORT = 4173;
 const HOST = '127.0.0.1';
 let server;
 let mainWindow;
+
+const geminiKeyFile = () => path.join(app.getPath('userData'), 'gemini-api-key.enc');
+function readGeminiKey() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return '';
+    const encrypted = fs.readFileSync(geminiKeyFile());
+    return safeStorage.decryptString(encrypted);
+  } catch { return ''; }
+}
+ipcMain.handle('fresnel:gemini-key:get', () => ({ configured: Boolean(readGeminiKey()) }));
+ipcMain.handle('fresnel:gemini-key:set', (_event, value) => {
+  const key = typeof value === 'string' ? value.trim() : '';
+  if (!key || key.length > 512) throw new Error('Enter a valid Gemini API key.');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure storage is unavailable on this device.');
+  fs.mkdirSync(app.getPath('userData'), { recursive: true });
+  fs.writeFileSync(geminiKeyFile(), safeStorage.encryptString(key), { mode: 0o600 });
+  return { ok: true };
+});
+ipcMain.handle('fresnel:gemini-key:delete', () => {
+  try { fs.rmSync(geminiKeyFile(), { force: true }); } catch {}
+  return { ok: true };
+});
 
 // Desktop release lifecycle: one server instance, one primary window, and focus-on-relaunch.
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -44,7 +67,8 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs')
     }
   });
 
