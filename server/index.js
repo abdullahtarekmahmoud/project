@@ -41,6 +41,7 @@ import {
 import { probeLiveUrlToLhr } from './live-url-probe.js';
 import { buildDesktopInfo } from './desktop-info.js';
 import { inspectLocalProject, analyzeLocalRepository, scanLocalSecurity } from './local-project-tools.js';
+import { runRegressionTests, detectRegressionCommand } from './regression-runner.js';
 import { getDiagnostics } from './diagnostics.js';
 import { indexRepository } from './repository-indexer.js';
 import { scanSecrets } from './security-scanner.js';
@@ -558,6 +559,27 @@ export async function handleFresnelApiRequest(req, res) {
         message: 'Direct Gemini proxy access is disabled.'
       }
     });
+    return true;
+  }
+
+  // Desktop project regression testing: executes only a detected project test/build script after an explicit UI action.
+  if (pathname === '/api/desktop/project/regression' && req.method === 'POST') {
+    if (process.env.FRESNEL_DESKTOP !== '1' || !isAllowedOrigin(req.headers?.origin, req)) {
+      sendJson(res, 404, { error: 'Regression testing is available in the packaged Fresnel Desktop app only.' });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const root = String(body.root || '').trim();
+      if (body.action === 'detect') {
+        sendJson(res, 200, { plan: await detectRegressionCommand(root) });
+      } else {
+        const result = await runRegressionTests(root);
+        sendJson(res, result.status === 'error' ? 400 : 200, result);
+      }
+    } catch (error) {
+      sendJson(res, 400, { error: error?.message || 'Unable to run project regression tests.' });
+    }
     return true;
   }
 
