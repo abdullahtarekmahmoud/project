@@ -29,7 +29,7 @@ async function startServer() {
   const entry = path.join(root, 'server.ts');
   serverProcess = spawn(process.execPath, [entry], {
     cwd: root,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PORT: String(PORT), HOST },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', FRESNEL_DESKTOP: '1', PORT: String(PORT), HOST },
     stdio: 'ignore',
     windowsHide: true
   });
