@@ -3178,9 +3178,13 @@ export async function startExternalProviderAudit(session, options = {}) {
     let total = 0;
     for (const item of selected) {
       if (total > 115000) break;
-      const raw = await fetch(`https://raw.githubusercontent.com/${repo.owner}/${repo.repo}/${encodeURIComponent(branch)}/${item.path.split('/').map(encodeURIComponent).join('/')}`, { signal: AbortSignal.timeout(12000) });
-      if (!raw.ok) continue;
-      const content = (await raw.text()).slice(0, Math.min(item.size, 14000));
+      const fileRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/contents/${item.path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch)}`, { headers, signal: AbortSignal.timeout(12000) });
+      if (!fileRes.ok) continue;
+      const fileData = await fileRes.json().catch(() => ({}));
+      const content = typeof fileData.content === 'string' && fileData.encoding === 'base64'
+        ? Buffer.from(fileData.content.replace(/\s/g, ''), 'base64').toString('utf8').slice(0, 14000)
+        : '';
+      if (!content) continue;
       sourceParts.push(`--- FILE: ${item.path} ---\n${content}`);
       total += content.length;
     }
