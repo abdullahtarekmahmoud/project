@@ -25,10 +25,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
 
@@ -38,11 +38,14 @@ jobs:
       - name: Run regression tests
         run: npm test
 
+      - name: Verify packaged application metadata
+        run: node --check electron/main.cjs
+
       - name: Build Angular and Windows installer
         run: npm run dist:win
 
       - name: Upload Setup.exe
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Fresnel-Windows-Setup
           path: release/*.exe
