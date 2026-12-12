@@ -30,6 +30,24 @@ ipcMain.handle('fresnel:gemini-key:delete', () => {
   return { ok: true };
 });
 
+const providerKeyFile = (provider) => {
+  if (!['openai', 'anthropic', 'deepseek', 'groq'].includes(provider)) throw new Error('Unsupported AI provider.');
+  return path.join(app.getPath('userData'), `provider-${provider}-api-key.enc`);
+};
+const readProviderKey = (provider) => {
+  try { if (!safeStorage.isEncryptionAvailable()) return ''; return safeStorage.decryptString(fs.readFileSync(providerKeyFile(provider))); } catch { return ''; }
+};
+ipcMain.handle('fresnel:provider-key:get', (_event, provider) => readProviderKey(provider));
+ipcMain.handle('fresnel:provider-key:set', (_event, provider, value) => {
+  const key = typeof value === 'string' ? value.trim() : '';
+  if (!key || key.length > 512) throw new Error('Enter a valid provider API key.');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure storage is unavailable on this device.');
+  fs.mkdirSync(app.getPath('userData'), { recursive: true });
+  fs.writeFileSync(providerKeyFile(provider), safeStorage.encryptString(key), { mode: 0o600 });
+  return { ok: true };
+});
+ipcMain.handle('fresnel:provider-key:delete', (_event, provider) => { try { fs.rmSync(providerKeyFile(provider), { force: true }); } catch {} return { ok: true }; });
+
 // Desktop release lifecycle: one server instance, one primary window, and focus-on-relaunch.
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) app.quit();
