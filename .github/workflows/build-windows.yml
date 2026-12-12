@@ -1,0 +1,48 @@
+name: Build Fresnel Windows Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, desktop-installer]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'angular.json'
+      - 'src/**'
+      - 'server/**'
+      - 'agent/**'
+      - 'public/**'
+      - 'electron/**'
+      - 'scripts/**'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build Angular and Windows installer
+        run: npm run dist:win
+
+      - name: Upload Setup.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fresnel-Windows-Setup
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14
