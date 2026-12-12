@@ -41,7 +41,7 @@ export async function runRegressionTests(root, { timeoutMs = DEFAULT_TIMEOUT_MS,
     let settled = false;
     const child = runner(plan.command, plan.args, {
       cwd: safeRoot,
-      shell: false,
+      shell: process.platform === 'win32',
       windowsHide: true,
       env: { ...process.env, CI: 'true', FORCE_COLOR: '0' },
       stdio: ['ignore', 'pipe', 'pipe']
