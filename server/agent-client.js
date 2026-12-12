@@ -1924,7 +1924,7 @@ export async function createCloudManagedAgentInteraction(opts) {
   }
 
   const payload = {
-    agent: agentName,
+    ...(opts.model ? { model: opts.model } : { agent: agentName }),
     input: [
       {
         type: 'text',
@@ -1991,8 +1991,9 @@ export async function createCloudManagedAgentInteraction(opts) {
       if (fetchErr?.name === 'AbortError') throw fetchErr;
     }
 
-    // 3. Model fallback chain: primary 'gemini-4-neon' -> fallback 'gemini-3.8-flash'
-    for (const candidateModel of CANDIDATE_MODELS) {
+    // 3. Respect the user's selected model first, then use the existing safe fallback chain.
+    const fallbackModels = [...new Set([opts.model, ...CANDIDATE_MODELS].filter(Boolean))];
+    for (const candidateModel of fallbackModels) {
       try {
         const modelEndpoint = `${API_BASE_URL}/models/${candidateModel}:${
           opts.stream !== false ? 'streamGenerateContent?alt=sse' : 'generateContent'
@@ -3006,6 +3007,7 @@ export async function startCloudManagedAgentAudit(session, options = {}) {
         environmentId: session.environmentId,
         previousInteractionId: session.previousInteractionId,
         stream: true,
+        model: options.model || '',
         signal: abortController.signal
       });
 
