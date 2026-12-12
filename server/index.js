@@ -723,7 +723,7 @@ export async function handleFresnelApiRequest(req, res) {
     return true;
   }
 
-  // User-provided Gemini API key validation. Keys are never persisted to disk or logged.
+  // Validate the user's Gemini key by listing models; this avoids depending on one hard-coded model ID.
   if (req.method === 'POST' && lowerPathname === '/api/gemini/test') {
     if (!isAllowedOrigin(req.headers?.origin, req)) {
       sendJson(res, 401, { error: 'Unauthorized origin' });
@@ -736,19 +736,23 @@ export async function handleFresnelApiRequest(req, res) {
         sendJson(res, 400, { ok: false, error: 'Enter a valid Gemini API key.' });
         return true;
       }
-      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply with OK.' }] }] }),
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', {
+        method: 'GET',
+        headers: { 'x-goog-api-key': apiKey },
         signal: AbortSignal.timeout(10000)
       });
+      const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const errorBody = await response.json().catch(() => ({}));
-        const message = errorBody?.error?.message || 'Gemini rejected this API key.';
+        const message = payload?.error?.message || 'Gemini rejected this API key.';
         sendJson(res, 400, { ok: false, error: String(message).slice(0, 240) });
         return true;
       }
-      sendJson(res, 200, { ok: true, model: 'gemini-3.5-flash-lite' });
+      const models = normalizeGeminiModels(payload.models);
+      if (!models.length) {
+        sendJson(res, 400, { ok: false, error: 'The API key is valid, but Google returned no compatible Gemini generation models.' });
+        return true;
+      }
+      sendJson(res, 200, { ok: true, model: models[0].id, modelCount: models.length });
     } catch (error) {
       sendJson(res, 502, { ok: false, error: error?.name === 'TimeoutError' ? 'Gemini connection timed out.' : 'Unable to reach Gemini. Check your connection.' });
     }
