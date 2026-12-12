@@ -692,6 +692,73 @@ export async function handleFresnelApiRequest(req, res) {
     return true;
   }
 
+  // Provider-neutral model discovery and connectivity checks. API keys are never stored or logged.
+  if (req.method === 'POST' && ['/api/llm/models', '/api/llm/test'].includes(lowerPathname)) {
+    if (!isAllowedOrigin(req.headers?.origin, req)) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized origin' });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const provider = String(body.provider || '').toLowerCase();
+      const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+      const configs = {
+        openai: { models: 'https://api.openai.com/v1/models', chat: 'https://api.openai.com/v1/chat/completions' },
+        anthropic: { models: 'https://api.anthropic.com/v1/models', chat: 'https://api.anthropic.com/v1/messages' },
+        deepseek: { models: 'https://api.deepseek.com/models', chat: 'https://api.deepseek.com/chat/completions' },
+        groq: { models: 'https://api.groq.com/openai/v1/models', chat: 'https://api.groq.com/openai/v1/chat/completions' }
+      };
+      const config = configs[provider];
+      if (!config) {
+        sendJson(res, 400, { ok: false, error: 'Unsupported AI provider.' });
+        return true;
+      }
+      if (!apiKey || apiKey.length > 512) {
+        sendJson(res, 400, { ok: false, error: 'Enter a valid API key.' });
+        return true;
+      }
+      const headers = provider === 'anthropic'
+        ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }
+        : { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' };
+      if (lowerPathname === '/api/llm/models') {
+        const response = await fetch(config.models, { headers, signal: AbortSignal.timeout(15000) });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          sendJson(res, 400, { ok: false, error: String(payload?.error?.message || payload?.message || 'Provider rejected this API key.').slice(0, 240) });
+          return true;
+        }
+        const rows = Array.isArray(payload.data) ? payload.data : (Array.isArray(payload.models) ? payload.models : []);
+        const models = rows.map((item) => ({
+          id: String(item.id || item.name || '').replace(/^models\//, ''),
+          displayName: String(item.display_name || item.displayName || item.id || item.name || '').slice(0, 120)
+        })).filter((item) => item.id).sort((a, b) => a.id.localeCompare(b.id));
+        sendJson(res, 200, { ok: true, models });
+        return true;
+      }
+      const model = typeof body.model === 'string' ? body.model.trim().slice(0, 160) : '';
+      if (!model) {
+        sendJson(res, 400, { ok: false, error: 'Choose a model before testing the connection.' });
+        return true;
+      }
+      const payload = provider === 'anthropic'
+        ? { model, max_tokens: 16, messages: [{ role: 'user', content: 'Reply with the word connected.' }] }
+        : { model, max_tokens: 16, messages: [{ role: 'user', content: 'Reply with the word connected.' }] };
+      if (provider === 'anthropic') payload.system = 'You are a connectivity test.';
+      const response = await fetch(config.chat, {
+        method: 'POST', headers, body: JSON.stringify(payload), signal: AbortSignal.timeout(20000)
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        sendJson(res, 400, { ok: false, error: String(result?.error?.message || result?.error?.type || 'Provider connection failed.').slice(0, 240) });
+        return true;
+      }
+      sendJson(res, 200, { ok: true, provider, model, message: 'Connection successful.' });
+    } catch (error) {
+      sendJson(res, 502, { ok: false, error: error?.name === 'TimeoutError' ? 'Provider request timed out.' : 'Unable to reach the selected AI provider.' });
+    }
+    return true;
+  }
+
   // List Gemini models available to the user's own API key. Never persist or log the key.
   if (req.method === 'POST' && lowerPathname === '/api/gemini/models') {
     if (!isAllowedOrigin(req.headers?.origin, req)) {
