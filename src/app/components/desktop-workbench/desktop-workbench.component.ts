@@ -42,8 +42,8 @@ export class DesktopWorkbenchComponent {
     { id: 'intelligence', label: 'Repository intelligence' },
     { id: 'security', label: 'Security scan' },
     { id: 'secrets', label: 'Secret scan' },
-    { id: 'index', label: 'Build file index' },
-    { id: 'regression', label: 'Run regression tests' }
+    { id: 'index', label: 'Build file index' }
+    
   ] as const;
 
   async loadDiagnostics(): Promise<void> {
