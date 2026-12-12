@@ -203,7 +203,7 @@ export class AppComponent {
       });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error || 'Gemini connection failed.');
-      this.geminiStatus.set('Connection successful — your Gemini API key is valid.');
+      this.geminiStatus.set(`Connection successful — ${result.modelCount || 'your'} compatible model(s) available.`);
     } catch (error) {
       this.geminiStatus.set(error instanceof Error ? error.message : 'Unable to test Gemini connection.');
       this.geminiStatusError.set(true);
