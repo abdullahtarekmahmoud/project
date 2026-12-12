@@ -41,3 +41,11 @@ No release or production branch has been changed by this work.
 - The existing Lighthouse CLI adapter launches an external CLI and does not yet provide transport-level DNS pinning or safe redirect control.
 - The desktop project APIs exist, but a complete dedicated Angular workbench for all desktop diagnostics/security/indexing/patch lifecycle actions is not yet verified.
 - Patch application sandboxing/rollback and real Windows 10/11 install/upgrade/uninstall smoke tests remain release gates.
+
+## Gemini BYOK settings
+- Added an AI Settings panel for Google Gemini: enter, test, save, and remove a user's own API key.
+- Windows Desktop stores the key encrypted with Electron `safeStorage` in the app user-data directory; the preload bridge exposes only the three key-management operations.
+- Browser-only mode uses `sessionStorage` as a non-persistent fallback.
+- The key is sent to the local Fresnel API only when testing or starting a live audit; the server keeps it only in the in-memory audit session and does not include it in API responses.
+- Gemini connection testing calls `gemini-2.5-flash`; AI audit execution prefers the per-user key, then falls back to configured environment credentials.
+- The feature does not yet implement a multi-provider selector; this release adds Google Gemini BYOK only.
