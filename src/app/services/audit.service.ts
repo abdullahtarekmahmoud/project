@@ -186,7 +186,7 @@ export class AuditService {
     return { headers: { 'x-client-id': this.clientId } };
   }
 
-  private async getGeminiApiKey(): Promise<string> {
+  async getGeminiApiKey(): Promise<string> {
     try {
       if (typeof window !== 'undefined' && window.fresnelSecureStore) {
         return await window.fresnelSecureStore.getGeminiKey();
@@ -544,6 +544,7 @@ export class AuditService {
           ignorePaths: ignoreList,
           packageJsonText: this.packageJsonInput().trim(),
           apiKey,
+          model: typeof localStorage !== 'undefined' ? localStorage.getItem('fresnel-gemini-coding-model') || '' : '',
           categories: ['performance', 'accessibility', 'best-practices', 'seo', 'security']
         },
         this.apiOptions()
@@ -709,7 +710,8 @@ export class AuditService {
         `/api/audit/${currentId}/lhr-start`,
         {
           lhrJson: this.lhrJsonInput() || DEFAULT_SAMPLE_LHR_JSON,
-          apiKey
+          apiKey,
+          model: typeof localStorage !== 'undefined' ? localStorage.getItem('fresnel-gemini-quick-model') || '' : ''
         },
         this.apiOptions()
       )
