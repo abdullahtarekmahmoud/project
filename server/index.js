@@ -48,6 +48,7 @@ import { getDiagnostics } from './diagnostics.js';
 import { indexRepository } from './repository-indexer.js';
 import { scanSecrets } from './security-scanner.js';
 import { validatePatchPaths } from './patch-validator.js';
+import { normalizeGeminiModels } from './gemini-models.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -714,18 +715,7 @@ export async function handleFresnelApiRequest(req, res) {
         sendJson(res, 400, { ok: false, error: String(payload?.error?.message || 'Google rejected this API key.').slice(0, 240) });
         return true;
       }
-      const models = (Array.isArray(payload.models) ? payload.models : [])
-        .filter((model) => typeof model?.name === 'string' && /^models\\/gemini[-a-zA-Z0-9._]*$/.test(model.name))
-        .map((model) => ({
-          id: model.name.replace(/^models\\//, ''),
-          displayName: String(model.displayName || model.name.replace(/^models\\//, '')).slice(0, 120),
-          description: String(model.description || '').slice(0, 240),
-          inputTokenLimit: Number.isFinite(model.inputTokenLimit) ? model.inputTokenLimit : null,
-          outputTokenLimit: Number.isFinite(model.outputTokenLimit) ? model.outputTokenLimit : null,
-          supportedGenerationMethods: Array.isArray(model.supportedGenerationMethods) ? model.supportedGenerationMethods : []
-        }))
-        .filter((model) => model.supportedGenerationMethods.includes('generateContent') || model.supportedGenerationMethods.includes('interactions'))
-        .sort((a, b) => a.displayName.localeCompare(b.displayName));
+      const models = normalizeGeminiModels(payload.models);
       sendJson(res, 200, { ok: true, models });
     } catch (error) {
       sendJson(res, 502, { ok: false, error: error?.name === 'TimeoutError' ? 'Gemini model list request timed out.' : 'Unable to retrieve Gemini models. Check your connection.' });
