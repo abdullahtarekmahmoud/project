@@ -160,6 +160,23 @@ export class AuditService {
   private readonly destroyRef = inject(DestroyRef);
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private readonly clientId: string = this.initClientId();
+  readonly geminiApiKey = signal<string>(this.loadGeminiApiKey());
+
+  private loadGeminiApiKey(): string {
+    try { return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('fresnel-gemini-api-key') || '' : ''; }
+    catch { return ''; }
+  }
+
+  setGeminiApiKey(value: string): void {
+    const clean = String(value || '').trim();
+    this.geminiApiKey.set(clean);
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        if (clean) sessionStorage.setItem('fresnel-gemini-api-key', clean);
+        else sessionStorage.removeItem('fresnel-gemini-api-key');
+      }
+    } catch { /* session storage may be unavailable */ }
+  }
 
   private initClientId(): string {
     try {
@@ -521,6 +538,7 @@ export class AuditService {
         '/api/audit/start',
         {
           repoUrl: mode === 'demo' ? 'https://github.com/fresnel-sandbox/lumina-web-app' : repoUrl,
+          apiKey: this.geminiApiKey().trim(),
           mode,
           branch: this.branchInput().trim() || 'main',
           monorepoPath: this.monorepoPathInput().trim(),
@@ -691,7 +709,8 @@ export class AuditService {
       this.http.post<AuditSession>(
         `/api/audit/${currentId}/lhr-start`,
         {
-          lhrJson: this.lhrJsonInput() || DEFAULT_SAMPLE_LHR_JSON
+          lhrJson: this.lhrJsonInput() || DEFAULT_SAMPLE_LHR_JSON,
+          apiKey: this.geminiApiKey().trim()
         },
         this.apiOptions()
       )
