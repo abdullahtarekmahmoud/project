@@ -20,25 +20,28 @@ export function isPrivateOrLoopbackHostOrIp(rawIpOrHost) {
     return true;
   }
   if (ip.includes(':')) {
-    return (
-      ip.startsWith('fc') ||
-      ip.startsWith('fd') ||
-      ip.startsWith('fe8') ||
-      ip.startsWith('fe9') ||
-      ip.startsWith('fea') ||
-      ip.startsWith('feb')
-    );
+    // Only global-unicast IPv6 (2000::/3) is accepted. This also blocks
+    // unspecified, loopback, link-local, ULA, multicast and documentation ranges.
+    const firstHextet = Number.parseInt(ip.split(':')[0] || '0', 16);
+    return !Number.isFinite(firstHextet) || firstHextet < 0x2000 || firstHextet > 0x3fff;
   }
   const parts = ip.split('.').map((n) => Number(n));
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
     return false;
   }
-  const [a, b] = parts;
-  if (a === 127 || a === 10 || a === 0) return true;
+  const [a, b, c] = parts;
+  if (a === 127 || a === 10 || a === 0 || a >= 224) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 169 && b === 254) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
+  // IETF special-purpose, documentation, benchmarking and protocol-assignment ranges.
+  if (a === 192 && b === 0 && c === 0) return true;
+  if (a === 192 && b === 0 && c === 2) return true;
+  if (a === 192 && b === 88 && c === 99) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
   return false;
 }
 
