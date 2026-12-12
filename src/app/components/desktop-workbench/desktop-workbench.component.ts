@@ -4,7 +4,8 @@ import { JsonPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
-type RegressionResult = { passed: boolean; status: string; command: string; durationMs: number; exitCode: number | null; output: string; error?: string };\ntype LighthouseResult = { requestedUrl: string; finalDisplayedUrl: string; fetchTime: string; lighthouseVersion: string; categories: Record<string, { title: string; score: number | null }>; metrics: Record<string, { value: number; displayValue: string; score: number | null } | null> };
+type RegressionResult = { passed: boolean; status: string; command: string; durationMs: number; exitCode: number | null; output: string; error?: string };
+type LighthouseResult = { requestedUrl: string; finalDisplayedUrl: string; fetchTime: string; lighthouseVersion: string; categories: Record<string, { title: string; score: number | null }>; metrics: Record<string, { value: number; displayValue: string; score: number | null } | null> };
 
 @Component({
   selector: 'app-desktop-workbench',
@@ -36,7 +37,11 @@ export class DesktopWorkbenchComponent {
   readonly diagnostics = signal<unknown>(null);
   readonly regressionBaseline = signal<RegressionResult | null>(null);
   readonly regressionCurrent = signal<RegressionResult | null>(null);
-  readonly regressionComparison = signal<{ status: string; durationDeltaMs: number; commandChanged: boolean } | null>(null);\n  readonly liveUrl = signal('');\n  readonly lighthouseBaseline = signal<LighthouseResult | null>(null);\n  readonly lighthouseCurrent = signal<LighthouseResult | null>(null);\n  readonly lighthouseError = signal('');
+  readonly regressionComparison = signal<{ status: string; durationDeltaMs: number; commandChanged: boolean } | null>(null);
+  readonly liveUrl = signal('');
+  readonly lighthouseBaseline = signal<LighthouseResult | null>(null);
+  readonly lighthouseCurrent = signal<LighthouseResult | null>(null);
+  readonly lighthouseError = signal('');
   readonly lighthouseCategoryIds = ['performance', 'accessibility', 'best-practices', 'seo'];
   readonly lighthouseMetricIds = ['FCP', 'LCP', 'TBT', 'CLS', 'SI', 'INP'];
   readonly actions = [
