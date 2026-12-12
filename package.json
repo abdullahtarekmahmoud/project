@@ -12,7 +12,8 @@
     "dev:client": "ng serve --proxy-config proxy.conf.json",
     "build": "node scripts/build.mjs",
     "watch": "ng build --watch --configuration development",
-    "dist:win": "npm run build && electron-builder --win nsis --publish never"
+    "dist:win": "npm run build && electron-builder --win nsis --publish never",
+    "test": "node --test server/server-enhancements.test.js && tsx --test src/app/utils/audit-helpers.test.ts src/app/utils/architecture-graph.test.ts"
   },
   "dependencies": {
     "@angular/animations": "^19.2.0",
