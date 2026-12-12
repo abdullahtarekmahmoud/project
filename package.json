@@ -12,7 +12,7 @@
     "dev:client": "ng serve --proxy-config proxy.conf.json",
     "build": "node scripts/build.mjs",
     "watch": "ng build --watch --configuration development",
-    "desktop:build": "npm run build && electron-builder --win nsis portable"
+    "desktop:build": "npm run build && electron-builder --win nsis portable --publish never"
   },
   "dependencies": {
     "@angular/animations": "^19.2.0",
