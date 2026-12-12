@@ -23,6 +23,9 @@ export function isPrivateOrLoopbackHostOrIp(rawIpOrHost) {
     // Only global-unicast IPv6 (2000::/3) is accepted. This also blocks
     // unspecified, loopback, link-local, ULA, multicast and documentation ranges.
     const firstHextet = Number.parseInt(ip.split(':')[0] || '0', 16);
+    if (ip.startsWith('2001:db8:') || ip.startsWith('2001:0:') || ip.startsWith('2001:2:')) {
+      return true;
+    }
     return !Number.isFinite(firstHextet) || firstHextet < 0x2000 || firstHextet > 0x3fff;
   }
   const parts = ip.split('.').map((n) => Number(n));
