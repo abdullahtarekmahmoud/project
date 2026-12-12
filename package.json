@@ -11,7 +11,8 @@
     "dev:server": "tsx watch server.ts",
     "dev:client": "ng serve --proxy-config proxy.conf.json",
     "build": "node scripts/build.mjs",
-    "watch": "ng build --watch --configuration development"
+    "watch": "ng build --watch --configuration development",
+    "desktop:build": "npm run build && electron-builder --win nsis portable"
   },
   "dependencies": {
     "@angular/animations": "^19.2.0",
@@ -36,9 +37,56 @@
     "@angular/compiler-cli": "^19.2.0",
     "@types/express": "^4.17.21",
     "@types/node": "^22.0.0",
-    "typescript": "~5.7.2"
+    "typescript": "~5.7.2",
+    "electron": "^40.0.0",
+    "electron-builder": "^26.0.12"
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "main": "desktop/main.cjs",
+  "build": {
+    "appId": "com.fresnel.desktop",
+    "productName": "Fresnel",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**/*",
+      "dist/fresnel/**/*",
+      "server/**/*",
+      "agent/**/*",
+      "public/**/*",
+      "server.ts",
+      "metadata.json",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "Fresnel-${version}-Windows-Portable.${ext}"
+    }
   }
 }
