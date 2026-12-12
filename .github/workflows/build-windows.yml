@@ -3,7 +3,7 @@ name: Build Fresnel Windows Installer
 on:
   workflow_dispatch:
   push:
-    branches: [main, desktop-installer]
+    branches: [main, desktop-installer, fresnel-windows-roadmap]
     paths:
       - 'package.json'
       - 'package-lock.json'
