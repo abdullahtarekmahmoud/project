@@ -33,6 +33,9 @@ No release or production branch has been changed by this work.
 - The live URL guard additionally rejects IPv4 special-purpose/documentation/benchmark/multicast ranges and IPv6 addresses outside global-unicast space.
 - Regression tests cover public-to-private redirects, redirect loops, and reserved address ranges.
 
+
+- Added `DesktopWorkbenchComponent` to the Angular start screen. It exposes the existing local-only APIs for project overview, repository intelligence, security scan, secret scan, file indexing, and runtime diagnostics. It is read-only; patch application/rollback is not included in this workbench.
+
 ## Security boundary still requiring work
 - DNS is resolved and checked again for each redirect hop, but the current Node fetch transport does not pin the validated DNS answer to the socket. A DNS-rebinding race is therefore not fully eliminated. Do not expose this probe as a general-purpose untrusted URL fetch service until address pinning is implemented and verified.
 - The existing Lighthouse CLI adapter launches an external CLI and does not yet provide transport-level DNS pinning or safe redirect control.
