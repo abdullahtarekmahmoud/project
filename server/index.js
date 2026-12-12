@@ -648,6 +648,38 @@ export async function handleFresnelApiRequest(req, res) {
     return true;
   }
 
+  // User-provided Gemini API key validation. The key is never persisted or logged here.
+  if (req.method === 'POST' && lowerPathname === '/api/gemini/test') {
+    if (!isAllowedOrigin(req.headers?.origin, req)) {
+      sendJson(res, 401, { error: 'Unauthorized origin' });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+      if (!apiKey || apiKey.length > 512) {
+        sendJson(res, 400, { ok: false, error: 'Enter a valid Gemini API key.' });
+        return true;
+      }
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply with OK.' }] }] }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({}));
+        const message = errorBody?.error?.message || 'Gemini rejected this API key.';
+        sendJson(res, 400, { ok: false, error: String(message).slice(0, 240) });
+        return true;
+      }
+      sendJson(res, 200, { ok: true, model: 'gemini-2.5-flash' });
+    } catch (error) {
+      sendJson(res, 502, { ok: false, error: error?.name === 'TimeoutError' ? 'Gemini connection timed out.' : 'Unable to reach Gemini. Check your connection.' });
+    }
+    return true;
+  }
+
   // 1a. GitHub OAuth Status & Endpoints
   if (req.method === 'GET' && lowerPathname === '/api/auth/status') {
     const ghClientId = (process.env.GITHUB_CLIENT_ID || '').trim();
@@ -882,6 +914,7 @@ export async function handleFresnelApiRequest(req, res) {
       strictness,
       ignorePaths,
       packageJsonText,
+      apiKey: typeof body.apiKey === 'string' ? body.apiKey.trim().slice(0, 512) : '',
       categories,
       commits,
       steps,
@@ -895,7 +928,7 @@ export async function handleFresnelApiRequest(req, res) {
 
     // When mode === 'live', trigger the Managed Agent audit
     if (mode === 'live') {
-      void startCloudManagedAgentAudit(session);
+      void startCloudManagedAgentAudit(session, { apiKey: session.apiKey });
     }
 
     sendJson(res, 201, computeSessionState(session));
@@ -964,6 +997,7 @@ export async function handleFresnelApiRequest(req, res) {
 
     if (mode === 'live') {
       void startCloudManagedAgentAudit(lhrSession, {
+        apiKey: (typeof body.apiKey === 'string' && body.apiKey.trim()) || baseSession?.apiKey || '',
         lhrSummary: {
           lighthouseVersion: lhrResult.lhrVersion,
           categoriesImproved: lhrResult.categoriesImproved
