@@ -9,6 +9,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { AuditService } from './services/audit.service';
 import { FresnelLogoComponent } from './components/fresnel-logo/fresnel-logo.component';
+import { DesktopWorkbenchComponent } from './components/desktop-workbench/desktop-workbench.component';
 import { CommitInspectorComponent } from './components/commit-inspector/commit-inspector.component';
 import { SystemArchitectureMapComponent } from './components/system-architecture-map/system-architecture-map.component';
 import { LighthouseCategory } from './models/audit.model';
@@ -36,6 +37,7 @@ const GITHUB_URL_OR_SLUG_RE =
   imports: [
     FormsModule,
     FresnelLogoComponent,
+    DesktopWorkbenchComponent,
     CommitInspectorComponent,
     SystemArchitectureMapComponent
   ],
