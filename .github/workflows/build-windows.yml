@@ -44,10 +44,20 @@ jobs:
       - name: Build Angular and Windows installer
         run: npm run dist:win
 
-      - name: Upload Setup.exe
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release -Filter '*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'Windows installer was not produced.' }
+          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Set-Content -Encoding ascii release/SHA256SUMS.txt
+
+      - name: Upload Setup.exe and checksum
         uses: actions/upload-artifact@v6
         with:
           name: Fresnel-Windows-Setup
-          path: release/*.exe
+          path: |
+            release/*.exe
+            release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
