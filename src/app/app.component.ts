@@ -304,11 +304,18 @@ export class AppComponent {
     const provider = this.extraProvider(), key = this.extraProviderKey().trim();
     if (!key) { this.extraProviderStatus.set('Enter an API key first.'); this.extraProviderError.set(true); return; }
     if (typeof sessionStorage === 'undefined') { this.extraProviderStatus.set('Session storage is unavailable.'); this.extraProviderError.set(true); return; }
-    sessionStorage.setItem(`fresnel-${provider}-api-key`, key);
+    if (typeof window !== 'undefined' && window.fresnelSecureStore?.setProviderKey) {
+      void window.fresnelSecureStore.setProviderKey(provider, key).then(() => {
+        this.extraProviderStatus.set('API key encrypted and saved on this Windows device.');
+      }).catch(() => { this.extraProviderStatus.set('Unable to save the encrypted API key.'); this.extraProviderError.set(true); });
+    } else {
+      sessionStorage.setItem(`fresnel-${provider}-api-key`, key);
+      this.extraProviderStatus.set('API key saved for this browser session.');
+    }
     localStorage.setItem('fresnel-active-llm-provider', provider);
     if (this.extraProviderModel()) localStorage.setItem(`fresnel-${provider}-model`, this.extraProviderModel());
     this.extraProviderKey.set('');
-    this.extraProviderStatus.set('API key saved for this browser session. It will be cleared when the session ends.');
+    this.extraProviderStatus.set('API key saved.');
     this.extraProviderError.set(false);
   }
 
