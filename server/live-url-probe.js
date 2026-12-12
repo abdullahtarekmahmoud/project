@@ -219,11 +219,58 @@ export function buildLhrFromHtmlProbe({ url, html = '', headers = {}, loadTimeMs
   };
 }
 
+/**
+ * Follow redirects manually so every destination is validated before a request is
+ * made. This prevents an allowed public URL from redirecting to localhost/private
+ * network targets. DNS is re-resolved for every hop; callers requiring protection
+ * against DNS rebinding must additionally pin the resolved address at the transport.
+ */
+export async function fetchPublicUrlWithSafeRedirects(rawUrl, {
+  fetchImpl = fetch,
+  validateUrl = validatePublicHttpUrl,
+  maxRedirects = 5,
+  timeoutMs = 8000
+} = {}) {
+  let current = rawUrl;
+  const visited = new Set();
+
+  for (let redirects = 0; redirects <= maxRedirects; redirects += 1) {
+    const validated = await validateUrl(current);
+    const target = validated.url;
+    if (validated.isDemoTarget) {
+      return { response: null, finalUrl: target, isDemoTarget: true };
+    }
+    if (visited.has(target)) throw new Error('Redirect loop detected.');
+    visited.add(target);
+
+    const response = await fetchImpl(target, {
+      method: 'GET',
+      redirect: 'manual',
+      headers: {
+        'User-Agent': 'Fresnel-Probe/1.0 (+https://fresnel.audit)',
+        Accept: 'text/html,application/xhtml+xml'
+      },
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+
+    const isRedirect = [301, 302, 303, 307, 308].includes(response.status);
+    const location = response.headers?.get?.('location');
+    if (!isRedirect || !location) {
+      return { response, finalUrl: target, isDemoTarget: false };
+    }
+    if (redirects === maxRedirects) {
+      throw new Error('The site exceeded the maximum number of redirects.');
+    }
+    current = new URL(location, target).toString();
+  }
+  throw new Error('The site exceeded the maximum number of redirects.');
+}
+
 export async function probeLiveUrlToLhr(rawUrl) {
-  const { url, isDemoTarget } = await validatePublicHttpUrl(rawUrl);
-  if (isDemoTarget) {
+  const initial = await validatePublicHttpUrl(rawUrl);
+  if (initial.isDemoTarget) {
     return buildLhrFromHtmlProbe({
-      url,
+      url: initial.url,
       html: '<html><head><title>Lumina</title></head><body><img src="/hero.jpg"></body></html>',
       loadTimeMs: 1420,
       probed: false
@@ -231,24 +278,7 @@ export async function probeLiveUrlToLhr(rawUrl) {
   }
 
   const startedAt = Date.now();
-  const response = await fetch(url, {
-    method: 'GET',
-    redirect: 'manual',
-    headers: {
-      'User-Agent': 'Fresnel-Probe/1.0 (+https://fresnel.audit)',
-      Accept: 'text/html,application/xhtml+xml'
-    },
-    signal: AbortSignal.timeout(8000)
-  });
-
-  if (response.status >= 300 && response.status < 400) {
-    const loc = response.headers.get('location');
-    if (loc) {
-      const nextUrl = new URL(loc, url).toString();
-      await validatePublicHttpUrl(nextUrl);
-    }
-  }
-
+  const { response, finalUrl } = await fetchPublicUrlWithSafeRedirects(initial.url);
   const rawText = await response.text();
   const cappedHtml = rawText.slice(0, 1_500_000);
   const loadTimeMs = Math.max(220, Date.now() - startedAt);
@@ -257,11 +287,14 @@ export async function probeLiveUrlToLhr(rawUrl) {
     headersObj[k.toLowerCase()] = v;
   });
 
-  return buildLhrFromHtmlProbe({
-    url,
-    html: cappedHtml,
-    headers: headersObj,
-    loadTimeMs,
-    probed: true
-  });
+  return {
+    ...buildLhrFromHtmlProbe({
+      url: initial.url,
+      html: cappedHtml,
+      headers: headersObj,
+      loadTimeMs,
+      probed: true
+    }),
+    finalDisplayedUrl: finalUrl
+  };
 }
