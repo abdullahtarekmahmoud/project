@@ -269,7 +269,7 @@ export class AppComponent {
 
   async loadExtraProviderModels(): Promise<void> {
     const provider = this.extraProvider();
-    const apiKey = this.extraProviderKey().trim() || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(`fresnel-${provider}-api-key`) || '' : '');
+    const apiKey = this.extraProviderKey().trim() || await this.audit.getProviderApiKey(provider);
     if (!apiKey) { this.extraProviderStatus.set('Enter the provider API key first.'); this.extraProviderError.set(true); return; }
     this.extraProviderBusy.set(true); this.extraProviderStatus.set('Loading available models…'); this.extraProviderError.set(false);
     try {
@@ -287,7 +287,7 @@ export class AppComponent {
 
   async testExtraProvider(): Promise<void> {
     const provider = this.extraProvider();
-    const apiKey = this.extraProviderKey().trim() || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(`fresnel-${provider}-api-key`) || '' : '');
+    const apiKey = this.extraProviderKey().trim() || await this.audit.getProviderApiKey(provider);
     if (!apiKey) { this.extraProviderStatus.set('Enter the provider API key first.'); this.extraProviderError.set(true); return; }
     if (!this.extraProviderModel()) { this.extraProviderStatus.set('Load models and select one first.'); this.extraProviderError.set(true); return; }
     this.extraProviderBusy.set(true); this.extraProviderStatus.set('Testing provider connection…'); this.extraProviderError.set(false);
