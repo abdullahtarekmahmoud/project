@@ -273,6 +273,12 @@
               </div>
 
               <div class="audit-opt-field audit-opt-field--full">
+                <label for="opt-gemini-key">Gemini API key</label>
+                <input id="opt-gemini-key" name="geminiApiKey" type="password" autocomplete="off" placeholder="Paste your Gemini API key" [ngModel]="audit.geminiApiKey()" (ngModelChange)="audit.setGeminiApiKey($event)" />
+                <small class="audit-opt-help">Stored only in this browser session and sent to your Fresnel server for Gemini audits. Do not share your key.</small>
+              </div>
+
+              <div class="audit-opt-field audit-opt-field--full">
                 <label for="opt-pkg-json">Dependency check — paste package.json (optional)</label>
                 <textarea
                   id="opt-pkg-json"
