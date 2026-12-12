@@ -779,6 +779,7 @@ export async function handleFresnelApiRequest(req, res) {
       : [];
     const packageJsonText =
       typeof body.packageJsonText === 'string' ? body.packageJsonText.slice(0, 100000) : '';
+    const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim().slice(0, 512) : '';
 
     const categories =
       Array.isArray(body.categories) && body.categories.length > 0
@@ -810,6 +811,7 @@ export async function handleFresnelApiRequest(req, res) {
       strictness,
       ignorePaths,
       packageJsonText,
+      apiKey,
       categories,
       commits,
       steps,
@@ -823,7 +825,7 @@ export async function handleFresnelApiRequest(req, res) {
 
     // When mode === 'live', trigger the Managed Agent audit
     if (mode === 'live') {
-      void startCloudManagedAgentAudit(session);
+      void startCloudManagedAgentAudit(session, { apiKey });
     }
 
     sendJson(res, 201, computeSessionState(session));
@@ -878,6 +880,7 @@ export async function handleFresnelApiRequest(req, res) {
         fetchTime: lhrResult.fetchTime
       },
       repo: repoMeta,
+      apiKey: (typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim().slice(0, 512) : baseSession?.apiKey) || '',
       branch: baseSession ? baseSession.branch : 'main',
       categories: ['performance', 'accessibility', 'best-practices', 'seo'],
       commits: mode === 'demo' ? lhrResult.commits : [],
@@ -892,6 +895,7 @@ export async function handleFresnelApiRequest(req, res) {
 
     if (mode === 'live') {
       void startCloudManagedAgentAudit(lhrSession, {
+        apiKey: lhrSession.apiKey,
         lhrSummary: {
           lighthouseVersion: lhrResult.lhrVersion,
           categoriesImproved: lhrResult.categoriesImproved
