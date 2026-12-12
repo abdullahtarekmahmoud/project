@@ -20,5 +20,5 @@ export function normalizeGeminiModels(models) {
       outputTokenLimit: Number.isFinite(model.outputTokenLimit) ? model.outputTokenLimit : null,
       supportedGenerationMethods: model.supportedGenerationMethods
     }))
-    .sort((a, b) => a.displayName.localeCompare(b.displayName));
+    .sort((a, b) => a.id.localeCompare(b.id));
 }
