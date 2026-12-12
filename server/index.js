@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -42,6 +43,7 @@ import { probeLiveUrlToLhr } from './live-url-probe.js';
 import { buildDesktopInfo } from './desktop-info.js';
 import { inspectLocalProject, analyzeLocalRepository, scanLocalSecurity } from './local-project-tools.js';
 import { runRegressionTests, detectRegressionCommand } from './regression-runner.js';
+import { runLighthouse } from './lighthouse-runner.js';
 import { getDiagnostics } from './diagnostics.js';
 import { indexRepository } from './repository-indexer.js';
 import { scanSecrets } from './security-scanner.js';
@@ -559,6 +561,25 @@ export async function handleFresnelApiRequest(req, res) {
         message: 'Direct Gemini proxy access is disabled.'
       }
     });
+    return true;
+  }
+
+  // Real Lighthouse CLI audit for desktop workbench baseline/after comparisons.
+  if (pathname === '/api/desktop/project/lighthouse' && req.method === 'POST') {
+    if (process.env.FRESNEL_DESKTOP !== '1' || !isAllowedOrigin(req.headers?.origin, req)) {
+      sendJson(res, 404, { error: 'Lighthouse CLI audits are available in Fresnel Desktop only.' });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const liveUrl = String(body.liveUrl || '').trim();
+      const result = await runLighthouse(liveUrl, {
+        outputDir: path.join(os.tmpdir(), 'fresnel-lighthouse-reports')
+      });
+      sendJson(res, 200, result);
+    } catch (error) {
+      sendJson(res, 400, { error: error?.message || 'Unable to run Lighthouse audit.' });
+    }
     return true;
   }
 
