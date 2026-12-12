@@ -691,6 +691,48 @@ export async function handleFresnelApiRequest(req, res) {
     return true;
   }
 
+  // List Gemini models available to the user's own API key. Never persist or log the key.
+  if (req.method === 'POST' && lowerPathname === '/api/gemini/models') {
+    if (!isAllowedOrigin(req.headers?.origin, req)) {
+      sendJson(res, 401, { error: 'Unauthorized origin' });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+      if (!apiKey || apiKey.length > 512) {
+        sendJson(res, 400, { ok: false, error: 'Enter your Gemini API key first.' });
+        return true;
+      }
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', {
+        method: 'GET',
+        headers: { 'x-goog-api-key': apiKey },
+        signal: AbortSignal.timeout(15000)
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        sendJson(res, 400, { ok: false, error: String(payload?.error?.message || 'Google rejected this API key.').slice(0, 240) });
+        return true;
+      }
+      const models = (Array.isArray(payload.models) ? payload.models : [])
+        .filter((model) => typeof model?.name === 'string' && /^models\\/gemini[-a-zA-Z0-9._]*$/.test(model.name))
+        .map((model) => ({
+          id: model.name.replace(/^models\\//, ''),
+          displayName: String(model.displayName || model.name.replace(/^models\\//, '')).slice(0, 120),
+          description: String(model.description || '').slice(0, 240),
+          inputTokenLimit: Number.isFinite(model.inputTokenLimit) ? model.inputTokenLimit : null,
+          outputTokenLimit: Number.isFinite(model.outputTokenLimit) ? model.outputTokenLimit : null,
+          supportedGenerationMethods: Array.isArray(model.supportedGenerationMethods) ? model.supportedGenerationMethods : []
+        }))
+        .filter((model) => model.supportedGenerationMethods.includes('generateContent') || model.supportedGenerationMethods.includes('interactions'))
+        .sort((a, b) => a.displayName.localeCompare(b.displayName));
+      sendJson(res, 200, { ok: true, models });
+    } catch (error) {
+      sendJson(res, 502, { ok: false, error: error?.name === 'TimeoutError' ? 'Gemini model list request timed out.' : 'Unable to retrieve Gemini models. Check your connection.' });
+    }
+    return true;
+  }
+
   // User-provided Gemini API key validation. Keys are never persisted to disk or logged.
   if (req.method === 'POST' && lowerPathname === '/api/gemini/test') {
     if (!isAllowedOrigin(req.headers?.origin, req)) {
@@ -958,6 +1000,7 @@ export async function handleFresnelApiRequest(req, res) {
       ignorePaths,
       packageJsonText,
       apiKey: typeof body.apiKey === 'string' ? body.apiKey.trim().slice(0, 512) : '',
+      model: typeof body.model === 'string' && /^gemini[-a-zA-Z0-9._]*$/.test(body.model) ? body.model : '',
       categories,
       commits,
       steps,
@@ -971,7 +1014,7 @@ export async function handleFresnelApiRequest(req, res) {
 
     // When mode === 'live', trigger the Managed Agent audit
     if (mode === 'live') {
-      void startCloudManagedAgentAudit(session, { apiKey: session.apiKey });
+      void startCloudManagedAgentAudit(session, { apiKey: session.apiKey, model: session.model });
     }
 
     sendJson(res, 201, computeSessionState(session));
@@ -1041,6 +1084,7 @@ export async function handleFresnelApiRequest(req, res) {
     if (mode === 'live') {
       void startCloudManagedAgentAudit(lhrSession, {
         apiKey: (typeof body.apiKey === 'string' && body.apiKey.trim()) || baseSession?.apiKey || '',
+        model: typeof body.model === 'string' && /^gemini[-a-zA-Z0-9._]*$/.test(body.model) ? body.model : (baseSession?.model || ''),
         lhrSummary: {
           lighthouseVersion: lhrResult.lhrVersion,
           categoriesImproved: lhrResult.categoriesImproved
