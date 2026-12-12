@@ -1958,7 +1958,7 @@ export async function createCloudManagedAgentInteraction(opts) {
       try {
         const sdkStream = await ai.interactions.create(payload);
         if (sdkStream) {
-          return { response: sdkStream, agentName };
+          return { response: sdkStream, agentName: opts.model || agentName };
         }
       } catch (sdkErr) {
         lastError = sdkErr;
@@ -1979,7 +1979,7 @@ export async function createCloudManagedAgentInteraction(opts) {
       });
 
       if (response.ok) {
-        return { response, agentName };
+        return { response, agentName: opts.model || agentName };
       }
 
       const errText = await response.text().catch(() => '');
@@ -1991,8 +1991,8 @@ export async function createCloudManagedAgentInteraction(opts) {
       if (fetchErr?.name === 'AbortError') throw fetchErr;
     }
 
-    // 3. Respect the user's selected model first, then use the existing safe fallback chain.
-    const fallbackModels = [...new Set([opts.model, ...CANDIDATE_MODELS].filter(Boolean))];
+    // Never silently switch away from an explicitly selected user model.
+    const fallbackModels = opts.model ? [opts.model] : CANDIDATE_MODELS;
     for (const candidateModel of fallbackModels) {
       try {
         const modelEndpoint = `${API_BASE_URL}/models/${candidateModel}:${
