@@ -58,6 +58,10 @@ export class AppComponent {
   readonly geminiBusy = signal(false);
   readonly geminiStatus = signal('');
   readonly geminiStatusError = signal(false);
+  readonly geminiModels = signal<Array<{ id: string; displayName: string; description?: string }>>([]);
+  readonly geminiModelsBusy = signal(false);
+  readonly codingModel = signal('');
+  readonly quickModel = signal('');
 
 
   readonly allCategories: CategoryTabItem[] = [
@@ -112,6 +116,52 @@ export class AppComponent {
     }
   }
 
+  constructor() {
+    if (typeof localStorage !== 'undefined') {
+      this.codingModel.set(localStorage.getItem('fresnel-gemini-coding-model') || '');
+      this.quickModel.set(localStorage.getItem('fresnel-gemini-quick-model') || '');
+    }
+  }
+
+  async loadGeminiModels(): Promise<void> {
+    this.geminiModelsBusy.set(true);
+    this.geminiStatus.set('Loading models available to your API key…');
+    this.geminiStatusError.set(false);
+    try {
+      const apiKey = this.geminiKeyInput().trim() || await this.audit.getGeminiApiKey();
+      if (!apiKey) throw new Error('Enter and save your Gemini API key before loading models.');
+      const response = await fetch('/api/gemini/models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey }),
+        credentials: 'same-origin'
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to load Gemini models.');
+      const models = Array.isArray(result.models) ? result.models : [];
+      if (!models.length) throw new Error('Google returned no Gemini models supporting text generation for this key.');
+      this.geminiModels.set(models);
+      const has = (id: string) => models.some((model: { id: string }) => model.id === id);
+      if (!has(this.codingModel())) this.codingModel.set(has('gemini-4-neon') ? 'gemini-4-neon' : (models.find((model: { id: string }) => /pro|flash/i.test(model.id))?.id || models[0].id));
+      if (!has(this.quickModel())) this.quickModel.set(has('gemini-3.5-flash-lite') ? 'gemini-3.5-flash-lite' : (models.find((model: { id: string }) => /flash-lite|flash/i.test(model.id))?.id || models[0].id));
+      this.saveGeminiModelPreferences();
+      this.geminiStatus.set(`Loaded ${models.length} models available to this API key.`);
+    } catch (error) {
+      this.geminiStatus.set(error instanceof Error ? error.message : 'Unable to load Gemini models.');
+      this.geminiStatusError.set(true);
+    } finally {
+      this.geminiModelsBusy.set(false);
+    }
+  }
+
+  saveGeminiModelPreferences(): void {
+    if (typeof localStorage === 'undefined') return;
+    if (this.codingModel()) localStorage.setItem('fresnel-gemini-coding-model', this.codingModel());
+    if (this.quickModel()) localStorage.setItem('fresnel-gemini-quick-model', this.quickModel());
+    this.geminiStatus.set('Gemini model preferences saved on this device.');
+    this.geminiStatusError.set(false);
+  }
+
   async openAiSettings(): Promise<void> {
     this.aiSettingsOpen.update((value) => !value);
     this.geminiStatus.set('');
@@ -153,7 +203,7 @@ export class AppComponent {
       });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error || 'Gemini connection failed.');
-      this.geminiStatus.set('Connection successful — Gemini 3.5 Flash-Lite is reachable.');
+      this.geminiStatus.set('Connection successful — your Gemini API key is valid.');
     } catch (error) {
       this.geminiStatus.set(error instanceof Error ? error.message : 'Unable to test Gemini connection.');
       this.geminiStatusError.set(true);
