@@ -53,7 +53,8 @@ export class AppComponent {
   readonly auditOptionsOpen = signal<boolean>(false);
   readonly step5LiveUrl = signal<string>('');
   readonly aiSettingsOpen = signal(false);
-  readonly extraProvider = signal<'openai' | 'anthropic' | 'deepseek' | 'groq'>('openai');
+  readonly extraProvider = signal<'gemini' | 'openai' | 'grok' | 'anthropic' | 'deepseek'>('gemini');
+  readonly extraProviderConfigured = signal(false);
   readonly extraProviderKey = signal('');
   readonly extraProviderModel = signal('');
   readonly extraProviderModels = signal<Array<{ id: string; displayName: string }>>([]);
@@ -124,12 +125,7 @@ export class AppComponent {
     }
   }
 
-  constructor() {
-    if (typeof localStorage !== 'undefined') {
-      this.codingModel.set(localStorage.getItem('fresnel-gemini-coding-model') || '');
-      this.quickModel.set(localStorage.getItem('fresnel-gemini-quick-model') || '');
-    }
-  }
+  constructor() {}
 
   async loadGeminiModels(): Promise<void> {
     this.geminiModelsBusy.set(true);
@@ -269,73 +265,114 @@ export class AppComponent {
 
   async loadExtraProviderModels(): Promise<void> {
     const provider = this.extraProvider();
-    const apiKey = this.extraProviderKey().trim() || await this.audit.getProviderApiKey(provider);
-    if (!apiKey) { this.extraProviderStatus.set('Enter the provider API key first.'); this.extraProviderError.set(true); return; }
-    this.extraProviderBusy.set(true); this.extraProviderStatus.set('Loading available models…'); this.extraProviderError.set(false);
+    this.extraProviderBusy.set(true);
+    this.extraProviderStatus.set('Loading models from provider…');
+    this.extraProviderError.set(false);
     try {
-      const response = await fetch('/api/llm/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ provider, apiKey }) });
+      const response = await fetch('/api/llm/models', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin', body: JSON.stringify({ provider })
+      });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to load models.');
       const models = Array.isArray(result.models) ? result.models : [];
+      if (!models.length) throw new Error('No models were returned for this API key.');
       this.extraProviderModels.set(models);
-      if (!models.length) throw new Error('The provider returned no models for this API key.');
-      this.extraProviderModel.set(models.some((m: { id: string }) => m.id === this.extraProviderModel()) ? this.extraProviderModel() : models[0].id);
-      this.extraProviderStatus.set(`Loaded ${models.length} models.`);
-    } catch (error) { this.extraProviderStatus.set(error instanceof Error ? error.message : 'Unable to load models.'); this.extraProviderError.set(true); }
-    finally { this.extraProviderBusy.set(false); }
+      if (!models.some((m: { id: string }) => m.id === this.extraProviderModel())) {
+        this.extraProviderModel.set(models[0].id);
+      }
+      this.extraProviderStatus.set(`Loaded ${models.length} models for ${provider}.`);
+    } catch (error) {
+      this.extraProviderStatus.set(error instanceof Error ? error.message : 'Unable to load models.');
+      this.extraProviderError.set(true);
+    } finally { this.extraProviderBusy.set(false); }
   }
 
   async testExtraProvider(): Promise<void> {
     const provider = this.extraProvider();
-    const apiKey = this.extraProviderKey().trim() || await this.audit.getProviderApiKey(provider);
-    if (!apiKey) { this.extraProviderStatus.set('Enter the provider API key first.'); this.extraProviderError.set(true); return; }
-    if (!this.extraProviderModel()) { this.extraProviderStatus.set('Load models and select one first.'); this.extraProviderError.set(true); return; }
-    this.extraProviderBusy.set(true); this.extraProviderStatus.set('Testing provider connection…'); this.extraProviderError.set(false);
+    if (!this.extraProviderModel()) {
+      this.extraProviderStatus.set('Load models and select one first.');
+      this.extraProviderError.set(true);
+      return;
+    }
+    this.extraProviderBusy.set(true);
+    this.extraProviderStatus.set('Testing provider connection…');
+    this.extraProviderError.set(false);
     try {
-      const response = await fetch('/api/llm/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ provider, apiKey, model: this.extraProviderModel() }) });
+      const response = await fetch('/api/llm/test', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ provider, model: this.extraProviderModel() })
+      });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error || 'Connection test failed.');
       this.extraProviderStatus.set(`Connected successfully to ${provider} · ${this.extraProviderModel()}.`);
-    } catch (error) { this.extraProviderStatus.set(error instanceof Error ? error.message : 'Connection test failed.'); this.extraProviderError.set(true); }
-    finally { this.extraProviderBusy.set(false); }
+    } catch (error) {
+      this.extraProviderStatus.set(error instanceof Error ? error.message : 'Connection test failed.');
+      this.extraProviderError.set(true);
+    } finally { this.extraProviderBusy.set(false); }
   }
 
   async saveExtraProviderKey(): Promise<void> {
     const provider = this.extraProvider(), key = this.extraProviderKey().trim();
     if (!key) { this.extraProviderStatus.set('Enter an API key first.'); this.extraProviderError.set(true); return; }
+    this.extraProviderBusy.set(true);
+    this.extraProviderError.set(false);
     try {
-      if (typeof window !== 'undefined' && window.fresnelSecureStore?.setProviderKey) {
-        await window.fresnelSecureStore.setProviderKey(provider, key);
-        this.extraProviderStatus.set('API key encrypted and saved on this Windows device.');
-      } else if (typeof sessionStorage !== 'undefined') {
-        sessionStorage.setItem(`fresnel-${provider}-api-key`, key);
-        this.extraProviderStatus.set('API key saved for this browser session.');
-      } else {
-        throw new Error('Secure storage is unavailable.');
-      }
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('fresnel-active-llm-provider', provider);
-        if (this.extraProviderModel()) localStorage.setItem(`fresnel-${provider}-model`, this.extraProviderModel());
-      }
+      const response = await fetch('/api/llm/key', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin', body: JSON.stringify({ provider, apiKey: key })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to save API key on the server.');
       this.extraProviderKey.set('');
-      this.extraProviderError.set(false);
+      this.extraProviderConfigured.set(true);
+      this.extraProviderModels.set([]);
+      this.extraProviderModel.set('');
+      this.extraProviderStatus.set('API key saved securely by the Fresnel server. Fetch models to continue.');
     } catch (error) {
-      this.extraProviderStatus.set(error instanceof Error ? error.message : 'Unable to save the provider API key.');
+      this.extraProviderStatus.set(error instanceof Error ? error.message : 'Unable to save API key.');
       this.extraProviderError.set(true);
-    }
+    } finally { this.extraProviderBusy.set(false); }
   }
 
-  onExtraProviderChange(value: 'openai' | 'anthropic' | 'deepseek' | 'groq'): void {
-    this.extraProvider.set(value); this.extraProviderModels.set([]); this.extraProviderModel.set('');
-    this.extraProviderKey.set(''); this.extraProviderStatus.set('');
-    if (typeof localStorage !== 'undefined') this.extraProviderModel.set(localStorage.getItem(`fresnel-${value}-model`) || '');
+  async deleteExtraProviderKey(): Promise<void> {
+    const provider = this.extraProvider();
+    this.extraProviderBusy.set(true);
+    try {
+      const response = await fetch('/api/llm/key', {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin', body: JSON.stringify({ provider })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to remove API key.');
+      this.extraProviderConfigured.set(false);
+      this.extraProviderModels.set([]);
+      this.extraProviderModel.set('');
+      this.extraProviderStatus.set('Saved API key removed from the Fresnel server.');
+      this.extraProviderError.set(false);
+    } catch (error) {
+      this.extraProviderStatus.set(error instanceof Error ? error.message : 'Unable to remove API key.');
+      this.extraProviderError.set(true);
+    } finally { this.extraProviderBusy.set(false); }
+  }
+
+  async onExtraProviderChange(value: 'gemini' | 'openai' | 'grok' | 'anthropic' | 'deepseek'): Promise<void> {
+    this.extraProvider.set(value);
+    this.extraProviderModels.set([]);
+    this.extraProviderModel.set('');
+    this.extraProviderKey.set('');
+    this.extraProviderStatus.set('');
+    this.extraProviderConfigured.set(false);
+    try {
+      const response = await fetch(`/api/llm/key?provider=${encodeURIComponent(value)}`, { credentials: 'same-origin' });
+      const result = await response.json();
+      this.extraProviderConfigured.set(Boolean(result.configured));
+    } catch { this.extraProviderConfigured.set(false); }
   }
 
   onExtraProviderModelChange(value: string): void {
     this.extraProviderModel.set(value);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(`fresnel-${this.extraProvider()}-model`, value);
-    }
   }
 
   onRepoUrlChange(value: string): void {
