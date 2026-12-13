@@ -120,15 +120,21 @@
           <section class="desktop-update-card" aria-label="Desktop application updates">
             <div class="desktop-update-copy">
               <h2>Fresnel Desktop Updates</h2>
-              <p>Installed version {{ desktopVersion() || '…' }}. Check for new releases without downloading another installer.</p>
+              <p>Installed version {{ desktopVersion() || '…' }}. Press Update to check, download, and prepare the latest release automatically.</p>
               @if (desktopUpdateStatus()) {
                 <p class="desktop-update-status" aria-live="polite">{{ desktopUpdateStatus() }}</p>
               }
+              @if (desktopUpdateState() === 'downloading') {
+                <progress class="desktop-update-progress" [value]="desktopUpdateProgress()" max="100">{{ desktopUpdateProgress() }}%</progress>
+              }
             </div>
             <div class="desktop-update-actions">
-              <button type="button" class="secondary-flow-btn" (click)="checkDesktopUpdates()">Check for updates</button>
               @if (desktopUpdateReady()) {
                 <button type="button" class="primary-flow-btn" (click)="installDesktopUpdate()">Restart and install</button>
+              } @else {
+                <button type="button" class="primary-flow-btn" [disabled]="desktopUpdateBusy()" (click)="checkDesktopUpdates()">
+                  {{ desktopUpdateBusy() ? (desktopUpdateState() === 'downloading' ? 'Downloading…' : 'Checking…') : 'Update' }}
+                </button>
               }
             </div>
           </section>
