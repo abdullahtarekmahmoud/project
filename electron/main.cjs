@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, ipcMain } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 
@@ -12,6 +12,29 @@ app.setAppUserModelId('com.fresnel.desktop');
 autoUpdater.autoDownload = true;
 autoUpdater.autoInstallOnAppQuit = true;
 autoUpdater.allowDowngrade = false;
+
+function publishUpdateStatus(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fresnel:update-status', payload);
+}
+
+ipcMain.handle('fresnel:get-version', () => ({ version: app.getVersion(), packaged: app.isPackaged }));
+ipcMain.handle('fresnel:check-for-updates', async () => {
+  if (!app.isPackaged) return { status: 'development', message: 'Updates are available in the installed desktop version.' };
+  try {
+    publishUpdateStatus({ status: 'checking', message: 'Checking for updates…' });
+    const result = await autoUpdater.checkForUpdates();
+    return { status: 'checking', version: result?.updateInfo?.version || null };
+  } catch (error) {
+    const result = { status: 'error', message: error?.message || String(error) };
+    publishUpdateStatus(result);
+    return result;
+  }
+});
+ipcMain.handle('fresnel:install-update', () => {
+  if (!app.isPackaged) return { status: 'development' };
+  autoUpdater.quitAndInstall();
+  return { status: 'installing' };
+});
 
 function waitForServer(url, timeoutMs = 45000) {
   const startedAt = Date.now();
@@ -82,9 +105,11 @@ function installUpdateMenu() {
 
 function configureUpdaterEvents() {
   autoUpdater.on('checking-for-update', () => {
+    publishUpdateStatus({ status: 'checking', message: 'Checking for updates…' });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(2);
   });
   autoUpdater.on('update-available', info => {
+    publishUpdateStatus({ status: 'available', version: info.version, message: 'Version ' + info.version + ' found. Downloading in the background…' });
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.setProgressBar(2);
       dialog.showMessageBox(mainWindow, {
@@ -97,11 +122,13 @@ function configureUpdaterEvents() {
     }
   });
   autoUpdater.on('download-progress', progress => {
+    publishUpdateStatus({ status: 'downloading', percent: Math.round(progress.percent), message: 'Downloading update: ' + Math.round(progress.percent) + '%' });
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.setProgressBar(Math.max(0, Math.min(1, progress.percent / 100)));
     }
   });
   autoUpdater.on('update-downloaded', async info => {
+    publishUpdateStatus({ status: 'downloaded', version: info.version, message: 'Version ' + info.version + ' is ready to install.' });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
     const choice = await dialog.showMessageBox(mainWindow, {
       type: 'info',
@@ -118,6 +145,7 @@ function configureUpdaterEvents() {
     }
   });
   autoUpdater.on('update-not-available', () => {
+    publishUpdateStatus({ status: 'up-to-date', message: 'Fresnel ' + app.getVersion() + ' is up to date.' });
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.setProgressBar(-1);
       dialog.showMessageBox(mainWindow, {
@@ -128,7 +156,10 @@ function configureUpdaterEvents() {
       });
     }
   });
-  autoUpdater.on('error', showUpdateError);
+  autoUpdater.on('error', error => {
+    publishUpdateStatus({ status: 'error', message: error?.message || String(error) });
+    showUpdateError(error);
+  });
 }
 
 function createWindow() {
@@ -141,6 +172,7 @@ function createWindow() {
     autoHideMenuBar: false,
     backgroundColor: '#10131a',
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
