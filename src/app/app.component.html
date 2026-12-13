@@ -158,7 +158,7 @@
             <p class="form-error-text" role="alert">{{ errorMsg }}</p>
           }
           <div class="demo-mode-strip">
-            <button type="button" class="quiet-demo-link" (click)="onStartDemoAudit()">Try sample demo</button>
+            <button type="button" class="quiet-demo-link" (click)="onStartDemoAudit()" [disabled]="demoLoading()">{{ demoLoading() ? 'Loading sample…' : 'Try sample demo' }}</button>
             <span class="meta-sep" aria-hidden="true">·</span>
             <button type="button" class="quiet-demo-link"
               (click)="audit.showAiSettings() ? audit.closeAiSettings() : audit.openAiSettings()">
@@ -170,10 +170,58 @@
     </section>
   }
 
-  @if (!audit.showAiSettings() && audit.step() !== 1) {
-    <section class="flow-view is-active">
-      <p class="ai-settings-loading">Continue your audit flow from the report steps (UI partially restored).</p>
-      <button type="button" class="secondary-flow-btn" (click)="audit.transitionToStep(1)">Back to start</button>
+  @if (!audit.showAiSettings() && audit.step() === 2) {
+    <section class="flow-view is-active" aria-live="polite">
+      <div class="ai-settings-shell">
+        <h1 class="ai-settings-title">Analyzing {{ audit.session()?.repo?.fullName }}</h1>
+        <p class="ai-settings-subtitle">Preparing your audit report…</p>
+        <p>{{ audit.session()?.progressPercent ?? 0 }}% complete</p>
+        @for (item of audit.session()?.steps ?? []; track item.index) {
+          <article class="ai-provider-card">
+            <strong>{{ item.headline }}</strong>
+            <p>{{ item.narrative }}</p>
+          </article>
+        }
+        <button type="button" class="secondary-flow-btn" (click)="audit.transitionToStep(1)">Cancel / back</button>
+      </div>
+    </section>
+  }
+
+  @if (!audit.showAiSettings() && audit.step() >= 3) {
+    <section class="flow-view is-active" aria-label="Audit report">
+      <div class="ai-settings-shell">
+        <header class="ai-settings-header">
+          <p class="ai-settings-subtitle">SAMPLE AUDIT REPORT · {{ audit.session()?.repo?.fullName }}</p>
+          <h1 class="ai-settings-title">Your audit is ready</h1>
+          <p class="ai-settings-subtitle">Explore sample findings across Performance, Accessibility, Best practices, SEO, and Web security.</p>
+        </header>
+        <div class="ai-provider-list">
+          @for (score of audit.categoryScores(); track score.id) {
+            <article class="ai-provider-card">
+              <div class="ai-provider-card__name">
+                <strong>{{ score.label }}</strong>
+                <span class="ai-provider-badge">{{ score.commitsCount }} findings</span>
+              </div>
+              <p>Baseline {{ score.before }} · Projected {{ score.projected }} · Change {{ score.delta > 0 ? '+' : '' }}{{ score.delta }}</p>
+            </article>
+          }
+        </div>
+        <h2>Sample findings ({{ audit.totalCommitsCount() }})</h2>
+        @for (commit of audit.allCommits(); track commit.id) {
+          <article class="ai-provider-card">
+            <div class="ai-provider-card__name">
+              <strong>{{ commit.title }}</strong>
+              <span class="ai-provider-badge">{{ commit.impact || 'Finding' }}</span>
+            </div>
+            <p>{{ commit.categoryLabel }} · {{ commit.ruleTitle || commit.ruleId }}</p>
+            <p>{{ commit.summary }}</p>
+            <p class="ai-settings-subtitle">Files: {{ commit.files.join(', ') }}</p>
+          </article>
+        }
+        <div class="ai-settings-footer">
+          <button type="button" class="secondary-flow-btn" (click)="audit.transitionToStep(1)">Back to start</button>
+        </div>
+      </div>
     </section>
   }
 </main>
