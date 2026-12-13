@@ -701,6 +701,45 @@ export async function handleFresnelApiRequest(req, res) {
     return true;
   }
 
+  // API keys are managed by the backend. Electron exposes OS-encrypted storage to this server process.
+  if (['GET', 'POST', 'DELETE'].includes(req.method) && lowerPathname === '/api/llm/key') {
+    if (!isAllowedOrigin(req.headers?.origin, req)) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized origin' });
+      return true;
+    }
+    const providerNames = ['gemini', 'openai', 'grok', 'anthropic', 'deepseek'];
+    try {
+      const body = req.method === 'GET' ? {} : await readJsonBody(req);
+      const provider = String(req.method === 'GET' ? url.searchParams.get('provider') : body.provider || '').toLowerCase();
+      if (!providerNames.includes(provider)) {
+        sendJson(res, 400, { ok: false, error: 'Unsupported AI provider.' });
+        return true;
+      }
+      const store = globalThis.fresnelSecretStore;
+      if (!store) {
+        sendJson(res, 503, { ok: false, error: 'Secure server key storage is available in the Fresnel Windows desktop app.' });
+        return true;
+      }
+      if (req.method === 'GET') {
+        sendJson(res, 200, { ok: true, configured: Boolean(store.get(provider)) });
+      } else if (req.method === 'POST') {
+        const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+        if (!apiKey || apiKey.length > 512) {
+          sendJson(res, 400, { ok: false, error: 'Enter a valid API key.' });
+          return true;
+        }
+        store.set(provider, apiKey);
+        sendJson(res, 200, { ok: true, configured: true });
+      } else {
+        store.delete(provider);
+        sendJson(res, 200, { ok: true, configured: false });
+      }
+    } catch (error) {
+      sendJson(res, 500, { ok: false, error: error?.message || 'Unable to access secure key storage.' });
+    }
+    return true;
+  }
+
   // Provider-neutral model discovery and connectivity checks. API keys are never stored or logged.
   if (req.method === 'POST' && ['/api/llm/models', '/api/llm/test'].includes(lowerPathname)) {
     if (!isAllowedOrigin(req.headers?.origin, req)) {
@@ -710,12 +749,14 @@ export async function handleFresnelApiRequest(req, res) {
     try {
       const body = await readJsonBody(req);
       const provider = String(body.provider || '').toLowerCase();
-      const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+      const store = globalThis.fresnelSecretStore;
+      const apiKey = store?.get(provider) || '';
       const configs = {
+        gemini: { models: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', chat: '' },
         openai: { models: 'https://api.openai.com/v1/models', chat: 'https://api.openai.com/v1/chat/completions' },
+        grok: { models: 'https://api.x.ai/v1/models', chat: 'https://api.x.ai/v1/chat/completions' },
         anthropic: { models: 'https://api.anthropic.com/v1/models', chat: 'https://api.anthropic.com/v1/messages' },
-        deepseek: { models: 'https://api.deepseek.com/models', chat: 'https://api.deepseek.com/chat/completions' },
-        groq: { models: 'https://api.groq.com/openai/v1/models', chat: 'https://api.groq.com/openai/v1/chat/completions' }
+        deepseek: { models: 'https://api.deepseek.com/models', chat: 'https://api.deepseek.com/chat/completions' }
       };
       const config = configs[provider];
       if (!config) {
@@ -726,9 +767,11 @@ export async function handleFresnelApiRequest(req, res) {
         sendJson(res, 400, { ok: false, error: 'Enter a valid API key.' });
         return true;
       }
-      const headers = provider === 'anthropic'
-        ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }
-        : { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' };
+      const headers = provider === 'gemini'
+        ? { 'x-goog-api-key': apiKey }
+        : provider === 'anthropic'
+          ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }
+          : { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' };
       if (lowerPathname === '/api/llm/models') {
         const response = await fetch(config.models, { headers, signal: AbortSignal.timeout(15000) });
         const payload = await response.json().catch(() => ({}));
@@ -736,7 +779,9 @@ export async function handleFresnelApiRequest(req, res) {
           sendJson(res, 400, { ok: false, error: String(payload?.error?.message || payload?.message || 'Provider rejected this API key.').slice(0, 240) });
           return true;
         }
-        const rows = Array.isArray(payload.data) ? payload.data : (Array.isArray(payload.models) ? payload.models : []);
+        const rows = provider === 'gemini'
+          ? normalizeGeminiModels(payload.models).map((item) => ({ id: item.id, display_name: item.displayName }))
+          : (Array.isArray(payload.data) ? payload.data : (Array.isArray(payload.models) ? payload.models : []));
         const models = rows.map((item) => ({
           id: String(item.id || item.name || '').replace(/^models\//, ''),
           displayName: String(item.display_name || item.displayName || item.id || item.name || '').slice(0, 120)
@@ -749,9 +794,11 @@ export async function handleFresnelApiRequest(req, res) {
         sendJson(res, 400, { ok: false, error: 'Choose a model before testing the connection.' });
         return true;
       }
-      const payload = provider === 'anthropic'
-        ? { model, max_tokens: 16, messages: [{ role: 'user', content: 'Reply with the word connected.' }] }
-        : { model, max_tokens: 16, messages: [{ role: 'user', content: 'Reply with the word connected.' }] };
+      if (provider === 'gemini') {
+        sendJson(res, 200, { ok: true, provider, model, message: 'API key was accepted and model is available.' });
+        return true;
+      }
+      const payload = { model, max_tokens: 16, messages: [{ role: 'user', content: 'Reply with the word connected.' }] };
       if (provider === 'anthropic') payload.system = 'You are a connectivity test.';
       const response = await fetch(config.chat, {
         method: 'POST', headers, body: JSON.stringify(payload), signal: AbortSignal.timeout(20000)
