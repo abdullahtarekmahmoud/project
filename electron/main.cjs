@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, dialog, shell, ipcMain } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const HOST = '127.0.0.1';
 const PORT = '4173';
@@ -57,7 +58,10 @@ async function startLocalServer() {
   process.env.HOST = HOST;
   process.env.PORT = PORT;
   // Importing the existing server starts it in this Electron main process.
-  await import(path.join(__dirname, '..', 'server', 'index.js'));
+  const serverEntry = path.resolve(__dirname, '..', 'server', 'index.js');
+  // Windows paths such as C:\\... are not valid ESM specifiers. Convert the
+  // absolute entry path to a file:// URL before using dynamic import().
+  await import(pathToFileURL(serverEntry).href);
   await waitForServer(`${APP_URL}/api/config`);
 }
 
