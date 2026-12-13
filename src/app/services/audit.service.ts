@@ -425,7 +425,15 @@ export class AuditService {
   closeMobileInspector(): void { this.mobileInspectorOpen.set(false); }
   async startLhrAudit(): Promise<void> {}
   async probeAndLoadLiveUrl(_url: string, _fromReport: boolean): Promise<void> {}
-  getGitHubIssuesMarkdown(): string { return buildGitHubIssuesMarkdown(this.allCommits(), this.selectedCommitIds()); }
+  getGitHubIssuesMarkdown(): string {
+    const session = this.session();
+    return buildGitHubIssuesMarkdown(
+      session?.repoFullName ?? '',
+      session?.branch ?? this.branchInput().trim() || 'main',
+      this.allCommits(),
+      this.selectedCommitIds()
+    );
+  }
   async skipToReport(): Promise<void> {
     this.stopPolling();
     this.transitionToStep(3);
