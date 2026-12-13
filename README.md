@@ -102,6 +102,6 @@ git tag v1.0.1
 git push origin v1.0.1
 ```
 
-The **Fresnel Windows Desktop** GitHub Actions workflow builds the NSIS installer and publishes it to a GitHub Release. The installed application checks for updates on launch, downloads updates in the background, and asks before restarting to install. Users can also select **Fresnel → Check for Updates**.
+The **Fresnel Windows Desktop** GitHub Actions workflow builds the NSIS installer and publishes it to a GitHub Release. The installed application checks for updates on launch, downloads updates in the background, and asks before restarting to install. Users can also open **AI Settings → Fresnel Desktop Updates** to check manually and restart to install, or select **Fresnel → Check for Updates** from the desktop menu.
 
 The repository must allow GitHub Actions to create releases using its `GITHUB_TOKEN` (workflow permission: `contents: write`). Windows builds are currently x64 and are not code-signed; Windows SmartScreen may therefore show an unknown-publisher warning.
