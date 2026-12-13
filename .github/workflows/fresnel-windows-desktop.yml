@@ -40,9 +40,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Package Windows installer (manual build)
-        if: github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/v')
+      - name: Package Windows installer (PR and manual build)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         run: npx electron-builder --win nsis --publish never
+
+      - name: Verify Windows installer output
+        shell: pwsh
+        run: |
+          $installers = Get-ChildItem -Path release -Filter *.exe -File -ErrorAction SilentlyContinue
+          if (-not $installers) {
+            Write-Error 'electron-builder did not produce a Windows installer in release/.'
+            exit 1
+          }
+          $installers | Select-Object FullName, Length
 
       - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
