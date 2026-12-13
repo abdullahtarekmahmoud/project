@@ -47,9 +47,62 @@ export class AppComponent {
   readonly audit = inject(AuditService);
   readonly repoUrl = signal<string>('');
   readonly repoError = signal<string | null>(null);
+  readonly demoLoading = signal<boolean>(false);
   readonly copiedKey = signal<string | null>(null);
   readonly auditOptionsOpen = signal<boolean>(false);
   readonly step5LiveUrl = signal<string>('');
+  readonly desktopVersion = signal<string>('');
+  readonly desktopUpdateStatus = signal<string>('');
+  readonly desktopUpdateReady = signal<boolean>(false);
+  readonly desktopUpdateBusy = signal<boolean>(false);
+  readonly desktopUpdateProgress = signal<number>(0);
+  readonly desktopUpdateState = signal<string>('idle');
+  readonly desktopApiAvailable = typeof window !== 'undefined' && !!(window as any).fresnelDesktop;
+
+  constructor() {
+    const desktop = (window as any).fresnelDesktop;
+    if (desktop) {
+      desktop.getVersion().then((info: any) => this.desktopVersion.set(info?.version || 'Unknown'));
+      desktop.onUpdateStatus((status: any) => {
+        this.desktopUpdateStatus.set(status?.message || '');
+        this.desktopUpdateState.set(status?.status || 'idle');
+        this.desktopUpdateReady.set(status?.status === 'downloaded');
+        this.desktopUpdateBusy.set(['checking', 'available', 'downloading'].includes(status?.status));
+        if (typeof status?.percent === 'number') this.desktopUpdateProgress.set(status.percent);
+      });
+    }
+  }
+
+  async checkDesktopUpdates(): Promise<void> {
+    const desktop = (window as any).fresnelDesktop;
+    if (!desktop || this.desktopUpdateBusy()) return;
+    this.desktopUpdateReady.set(false);
+    this.desktopUpdateProgress.set(0);
+    this.desktopUpdateState.set('checking');
+    this.desktopUpdateBusy.set(true);
+    this.desktopUpdateStatus.set('Checking for a newer Fresnel version…');
+    try {
+      const result = await desktop.checkForUpdates();
+      if (result?.status === 'development') {
+        this.desktopUpdateState.set('development');
+        this.desktopUpdateStatus.set(result.message || 'Updates are available in the installed desktop version.');
+        this.desktopUpdateBusy.set(false);
+      } else if (result?.status === 'error') {
+        this.desktopUpdateState.set('error');
+        this.desktopUpdateStatus.set(result.message || 'Update check failed.');
+        this.desktopUpdateBusy.set(false);
+      }
+    } catch (error) {
+      this.desktopUpdateState.set('error');
+      this.desktopUpdateStatus.set(error instanceof Error ? error.message : 'Could not check for updates.');
+      this.desktopUpdateBusy.set(false);
+    }
+  }
+
+  installDesktopUpdate(): void {
+    const desktop = (window as any).fresnelDesktop;
+    if (desktop) void desktop.installUpdate();
+  }
 
   readonly allCategories: CategoryTabItem[] = [
     { key: 'all', label: 'All' },
@@ -139,9 +192,17 @@ export class AppComponent {
   }
 
   async onStartDemoAudit(): Promise<void> {
+    if (this.demoLoading()) return;
     this.repoError.set(null);
+    this.demoLoading.set(true);
     this.repoUrl.set('https://github.com/fresnel-sandbox/lumina-web-app');
-    await this.audit.startAudit('https://github.com/fresnel-sandbox/lumina-web-app', 'demo');
+    try {
+      await this.audit.startAudit('https://github.com/fresnel-sandbox/lumina-web-app', 'demo');
+    } catch (error) {
+      this.repoError.set(error instanceof Error ? error.message : 'Could not start the sample demo. Please try again.');
+    } finally {
+      this.demoLoading.set(false);
+    }
   }
 
   async onProbeLiveUrlFromReport(): Promise<void> {

@@ -343,6 +343,11 @@ export class AuditService {
       )
     );
     this.session.set(response);
+    if (response.status === 'completed') {
+      this.selectedCommitIds.set(new Set());
+      this.transitionToStep(3);
+      return;
+    }
     this.transitionToStep(2);
     this.pollTimer = setInterval(() => { void this.pollStatus(); }, 680);
   }
@@ -425,7 +430,15 @@ export class AuditService {
   closeMobileInspector(): void { this.mobileInspectorOpen.set(false); }
   async startLhrAudit(): Promise<void> {}
   async probeAndLoadLiveUrl(_url: string, _fromReport: boolean): Promise<void> {}
-  getGitHubIssuesMarkdown(): string { return buildGitHubIssuesMarkdown(this.allCommits(), this.selectedCommitIds()); }
+  getGitHubIssuesMarkdown(): string {
+    const session = this.session();
+    return buildGitHubIssuesMarkdown(
+      session?.repo?.fullName ?? '',
+      (session?.branch ?? this.branchInput().trim()) || 'main',
+      this.allCommits(),
+      this.selectedCommitIds()
+    );
+  }
   async skipToReport(): Promise<void> {
     this.stopPolling();
     this.transitionToStep(3);

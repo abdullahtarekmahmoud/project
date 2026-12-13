@@ -76,3 +76,32 @@ npm install
 npm run start:fullstack
 ```
 - `npm run build` compiles the Angular frontend (`src/`) into `dist/fresnel/browser`, which the Node.js server (`server/index.js`) automatically detects and serves.
+
+## Windows Desktop App & Automatic Updates
+
+Fresnel can be packaged as a Windows desktop application using Electron. The installed app starts the existing Node.js server on the loopback interface (`127.0.0.1`) and opens the existing Angular UI in a desktop window.
+
+### Local Windows packaging
+
+```bash
+npm install
+npm run build
+npx electron-builder --win nsis --publish never
+```
+
+The installer is written to `release/`. Install it once; subsequent releases can be installed by the built-in updater.
+
+### Publishing an update
+
+1. Update the application version in `package.json` (for example, `1.0.1`).
+2. Commit and push the changes to `main`.
+3. Create and push a matching version tag (for example, `v1.0.1`).
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+The **Fresnel Windows Desktop** GitHub Actions workflow builds the NSIS installer and publishes it to a GitHub Release. The installed application checks for updates on launch, downloads updates in the background, and asks before restarting to install. Users can also open **AI Settings → Fresnel Desktop Updates** to check manually and restart to install, or select **Fresnel → Check for Updates** from the desktop menu.
+
+The repository must allow GitHub Actions to create releases using its `GITHUB_TOKEN` (workflow permission: `contents: write`). Windows builds are currently x64 and are not code-signed; Windows SmartScreen may therefore show an unknown-publisher warning.
