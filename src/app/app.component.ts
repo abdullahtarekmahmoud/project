@@ -54,6 +54,9 @@ export class AppComponent {
   readonly desktopVersion = signal<string>('');
   readonly desktopUpdateStatus = signal<string>('');
   readonly desktopUpdateReady = signal<boolean>(false);
+  readonly desktopUpdateBusy = signal<boolean>(false);
+  readonly desktopUpdateProgress = signal<number>(0);
+  readonly desktopUpdateState = signal<string>('idle');
   readonly desktopApiAvailable = typeof window !== 'undefined' && !!(window as any).fresnelDesktop;
 
   constructor() {
@@ -62,17 +65,38 @@ export class AppComponent {
       desktop.getVersion().then((info: any) => this.desktopVersion.set(info?.version || 'Unknown'));
       desktop.onUpdateStatus((status: any) => {
         this.desktopUpdateStatus.set(status?.message || '');
+        this.desktopUpdateState.set(status?.status || 'idle');
         this.desktopUpdateReady.set(status?.status === 'downloaded');
+        this.desktopUpdateBusy.set(['checking', 'available', 'downloading'].includes(status?.status));
+        if (typeof status?.percent === 'number') this.desktopUpdateProgress.set(status.percent);
       });
     }
   }
 
   async checkDesktopUpdates(): Promise<void> {
     const desktop = (window as any).fresnelDesktop;
-    if (!desktop) return;
-    this.desktopUpdateStatus.set('Checking for updates…');
-    const result = await desktop.checkForUpdates();
-    if (result?.message) this.desktopUpdateStatus.set(result.message);
+    if (!desktop || this.desktopUpdateBusy()) return;
+    this.desktopUpdateReady.set(false);
+    this.desktopUpdateProgress.set(0);
+    this.desktopUpdateState.set('checking');
+    this.desktopUpdateBusy.set(true);
+    this.desktopUpdateStatus.set('Checking for a newer Fresnel version…');
+    try {
+      const result = await desktop.checkForUpdates();
+      if (result?.status === 'development') {
+        this.desktopUpdateState.set('development');
+        this.desktopUpdateStatus.set(result.message || 'Updates are available in the installed desktop version.');
+        this.desktopUpdateBusy.set(false);
+      } else if (result?.status === 'error') {
+        this.desktopUpdateState.set('error');
+        this.desktopUpdateStatus.set(result.message || 'Update check failed.');
+        this.desktopUpdateBusy.set(false);
+      }
+    } catch (error) {
+      this.desktopUpdateState.set('error');
+      this.desktopUpdateStatus.set(error instanceof Error ? error.message : 'Could not check for updates.');
+      this.desktopUpdateBusy.set(false);
+    }
   }
 
   installDesktopUpdate(): void {
