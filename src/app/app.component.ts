@@ -62,15 +62,6 @@ export class AppComponent {
   readonly extraProviderStatus = signal('');
   readonly extraProviderError = signal(false);
 
-  readonly geminiKeyInput = signal('');
-  readonly geminiKeyConfigured = signal(false);
-  readonly geminiBusy = signal(false);
-  readonly geminiStatus = signal('');
-  readonly geminiStatusError = signal(false);
-  readonly geminiModels = signal<Array<{ id: string; displayName: string; description?: string }>>([]);
-  readonly geminiModelsBusy = signal(false);
-  readonly codingModel = signal('');
-  readonly quickModel = signal('');
 
 
   readonly allCategories: CategoryTabItem[] = [
@@ -127,140 +118,9 @@ export class AppComponent {
 
   constructor() {}
 
-  async loadGeminiModels(): Promise<void> {
-    this.geminiModelsBusy.set(true);
-    this.geminiStatus.set('Loading models available to your API key…');
-    this.geminiStatusError.set(false);
-    try {
-      const apiKey = this.geminiKeyInput().trim() || await this.audit.getGeminiApiKey();
-      if (!apiKey) throw new Error('Enter and save your Gemini API key before loading models.');
-      const response = await fetch('/api/gemini/models', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey }),
-        credentials: 'same-origin'
-      });
-      const result = await response.json();
-      if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to load Gemini models.');
-      const models = Array.isArray(result.models) ? result.models : [];
-      if (!models.length) throw new Error('Google returned no Gemini models supporting text generation for this key.');
-      this.geminiModels.set(models);
-      const has = (id: string) => models.some((model: { id: string }) => model.id === id);
-      if (!has(this.codingModel())) this.codingModel.set(has('gemini-4-neon') ? 'gemini-4-neon' : (models.find((model: { id: string }) => /pro|flash/i.test(model.id))?.id || models[0].id));
-      if (!has(this.quickModel())) this.quickModel.set(has('gemini-3.5-flash-lite') ? 'gemini-3.5-flash-lite' : (models.find((model: { id: string }) => /flash-lite|flash/i.test(model.id))?.id || models[0].id));
-      this.saveGeminiModelPreferences();
-      this.geminiStatus.set(`Loaded ${models.length} models available to this API key.`);
-    } catch (error) {
-      this.geminiStatus.set(error instanceof Error ? error.message : 'Unable to load Gemini models.');
-      this.geminiStatusError.set(true);
-    } finally {
-      this.geminiModelsBusy.set(false);
-    }
-  }
-
-  saveGeminiModelPreferences(): void {
-    if (typeof localStorage === 'undefined') return;
-    if (this.codingModel()) localStorage.setItem('fresnel-gemini-coding-model', this.codingModel());
-    if (this.quickModel()) localStorage.setItem('fresnel-gemini-quick-model', this.quickModel());
-    this.geminiStatus.set('Gemini model preferences saved on this device.');
-    this.geminiStatusError.set(false);
-  }
-
   async openAiSettings(): Promise<void> {
     this.aiSettingsOpen.update((value) => !value);
-    this.geminiStatus.set('');
-    if (!this.aiSettingsOpen()) return;
-    try {
-      if (typeof window !== 'undefined' && window.fresnelSecureStore) {
-        const key = await window.fresnelSecureStore.getGeminiKey();
-        this.geminiKeyConfigured.set(Boolean(key));
-      } else {
-        const key = typeof sessionStorage !== 'undefined'
-          ? sessionStorage.getItem('fresnel-gemini-api-key') || ''
-          : '';
-        this.geminiKeyConfigured.set(Boolean(key));
-        this.geminiStatus.set('Browser mode stores this key for this tab session only. Windows Desktop uses encrypted Windows-backed storage.');
-      }
-    } catch {
-      this.geminiKeyConfigured.set(false);
-      this.geminiStatus.set('Secure key storage is unavailable.');
-      this.geminiStatusError.set(true);
-    }
-  }
-
-  async testGeminiKey(): Promise<void> {
-    const apiKey = this.geminiKeyInput().trim();
-    if (!apiKey) {
-      this.geminiStatus.set('Enter your Gemini API key first.');
-      this.geminiStatusError.set(true);
-      return;
-    }
-    this.geminiBusy.set(true);
-    this.geminiStatus.set('Testing connection…');
-    this.geminiStatusError.set(false);
-    try {
-      const response = await fetch('/api/gemini/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey }),
-        credentials: 'same-origin'
-      });
-      const result = await response.json();
-      if (!response.ok || !result.ok) throw new Error(result.error || 'Gemini connection failed.');
-      this.geminiStatus.set(`Connection successful — ${result.modelCount || 'your'} compatible model(s) available.`);
-    } catch (error) {
-      this.geminiStatus.set(error instanceof Error ? error.message : 'Unable to test Gemini connection.');
-      this.geminiStatusError.set(true);
-    } finally {
-      this.geminiBusy.set(false);
-    }
-  }
-
-  async saveGeminiKey(): Promise<void> {
-    const apiKey = this.geminiKeyInput().trim();
-    if (!apiKey) {
-      this.geminiStatus.set('Enter your Gemini API key first.');
-      this.geminiStatusError.set(true);
-      return;
-    }
-    this.geminiBusy.set(true);
-    this.geminiStatusError.set(false);
-    try {
-      if (typeof window !== 'undefined' && window.fresnelSecureStore) {
-        await window.fresnelSecureStore.setGeminiKey(apiKey);
-      } else if (typeof sessionStorage !== 'undefined') {
-        sessionStorage.setItem('fresnel-gemini-api-key', apiKey);
-      } else {
-        throw new Error('Secure storage is not available in this environment.');
-      }
-      this.geminiKeyInput.set('');
-      this.geminiKeyConfigured.set(true);
-      this.geminiStatus.set('Gemini API key saved on this device.');
-    } catch (error) {
-      this.geminiStatus.set(error instanceof Error ? error.message : 'Unable to save Gemini API key.');
-      this.geminiStatusError.set(true);
-    } finally {
-      this.geminiBusy.set(false);
-    }
-  }
-
-  async deleteGeminiKey(): Promise<void> {
-    this.geminiBusy.set(true);
-    try {
-      if (typeof window !== 'undefined' && window.fresnelSecureStore) {
-        await window.fresnelSecureStore.deleteGeminiKey();
-      }
-      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('fresnel-gemini-api-key');
-      this.geminiKeyInput.set('');
-      this.geminiKeyConfigured.set(false);
-      this.geminiStatus.set('Saved Gemini API key removed.');
-      this.geminiStatusError.set(false);
-    } catch {
-      this.geminiStatus.set('Unable to remove the saved key.');
-      this.geminiStatusError.set(true);
-    } finally {
-      this.geminiBusy.set(false);
-    }
+    if (this.aiSettingsOpen()) await this.onExtraProviderChange(this.extraProvider());
   }
 
   async loadExtraProviderModels(): Promise<void> {
