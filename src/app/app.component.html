@@ -78,73 +78,55 @@
     <div class="ai-settings-card">
       <div class="ai-settings-heading">
         <div>
-          <p class="ai-settings-eyebrow">AI PROVIDER</p>
-          <h2 id="ai-settings-title">Google Gemini</h2>
-          <p>Use your own Gemini API key. Fresnel does not provide or charge for this key.</p>
+          <p class="ai-settings-eyebrow">AI PROVIDER SETTINGS</p>
+          <h2 id="ai-settings-title">Connect an AI provider</h2>
+          <p>Choose a provider, save your own API key on the Fresnel server, then load the models available to that key.</p>
         </div>
         <button type="button" class="ai-settings-close" (click)="aiSettingsOpen.set(false)" aria-label="Close AI settings">×</button>
       </div>
-      @if (geminiKeyConfigured()) {
-        <p class="ai-key-saved">A Gemini API key is saved on this device. The key itself is never displayed.</p>
-      }
-      <label for="gemini-api-key">Gemini API key</label>
-      <input id="gemini-api-key" type="password" autocomplete="new-password" spellcheck="false"
-        placeholder="Paste your Gemini API key"
-        [ngModel]="geminiKeyInput()" (ngModelChange)="geminiKeyInput.set($event)" />
-      <p class="ai-settings-help">Get a key from Google AI Studio. Your key is sent only to this Fresnel instance and Google Gemini when you run AI features.</p>
+      <div class="provider-config-row">
+        <div class="provider-field provider-field--provider">
+          <label for="extra-ai-provider">Provider</label>
+          <select id="extra-ai-provider" [ngModel]="extraProvider()" (ngModelChange)="onExtraProviderChange($event)">
+            <option value="gemini">Google Gemini</option>
+            <option value="openai">ChatGPT / OpenAI</option>
+            <option value="grok">Grok (xAI)</option>
+            <option value="anthropic">Anthropic Claude</option>
+            <option value="deepseek">DeepSeek</option>
+          </select>
+        </div>
+        <div class="provider-field provider-field--key">
+          <label for="extra-ai-key">API key</label>
+          <input id="extra-ai-key" type="password" autocomplete="new-password" spellcheck="false"
+            placeholder="Paste API key" [ngModel]="extraProviderKey()" (ngModelChange)="extraProviderKey.set($event)" />
+          @if (extraProviderConfigured()) { <span class="provider-key-state">Key saved on server</span> }
+        </div>
+        <div class="provider-field provider-field--model">
+          <label for="extra-ai-model">Available models</label>
+          <select id="extra-ai-model" [ngModel]="extraProviderModel()" (ngModelChange)="onExtraProviderModelChange($event)"
+            [disabled]="!extraProviderModels().length">
+            @if (!extraProviderModels().length) { <option value="">Save key, then load models</option> }
+            @for (model of extraProviderModels(); track model.id) {
+              <option [value]="model.id">{{ model.displayName }} · {{ model.id }}</option>
+            }
+          </select>
+        </div>
+      </div>
       <div class="ai-settings-actions">
-        <button type="button" (click)="testGeminiKey()" [disabled]="geminiBusy() || !geminiKeyInput().trim()">Test connection</button>
-        <button type="button" class="ai-settings-primary" (click)="saveGeminiKey()" [disabled]="geminiBusy() || !geminiKeyInput().trim()">Save key</button>
-        @if (geminiKeyConfigured()) {
-          <button type="button" class="ai-settings-danger" (click)="deleteGeminiKey()" [disabled]="geminiBusy()">Remove key</button>
+        <button type="button" class="ai-settings-primary" (click)="saveExtraProviderKey()"
+          [disabled]="extraProviderBusy() || !extraProviderKey().trim()">Save key to server</button>
+        <button type="button" (click)="loadExtraProviderModels()"
+          [disabled]="extraProviderBusy() || !extraProviderConfigured()">Fetch models</button>
+        <button type="button" (click)="testExtraProvider()"
+          [disabled]="extraProviderBusy() || !extraProviderModel()">Test connection</button>
+        @if (extraProviderConfigured()) {
+          <button type="button" class="ai-settings-danger" (click)="deleteExtraProviderKey()" [disabled]="extraProviderBusy()">Remove key</button>
         }
       </div>
-      <div class="ai-model-settings">
-        <div class="ai-model-heading">
-          <h3>Model selection</h3>
-          <button type="button" (click)="loadGeminiModels()" [disabled]="geminiModelsBusy() || (!geminiKeyInput().trim() && !geminiKeyConfigured())">
-            {{ geminiModelsBusy() ? 'Loading…' : 'Fetch available models' }}
-          </button>
-        </div>
-        <p class="ai-settings-help">Fresnel asks Google which Gemini models this API key can use. Models are not hard-coded.</p>
-        @if (geminiModels().length) {
-          <label for="gemini-coding-model">Default model for coding and repository audits</label>
-          <select id="gemini-coding-model" [ngModel]="codingModel()" (ngModelChange)="codingModel.set($event); saveGeminiModelPreferences()">
-            @for (model of geminiModels(); track model.id) { <option [value]="model.id">{{ model.displayName }} · {{ model.id }}</option> }
-          </select>
-          <label for="gemini-quick-model">Default model for lightweight tasks and Lighthouse analysis</label>
-          <select id="gemini-quick-model" [ngModel]="quickModel()" (ngModelChange)="quickModel.set($event); saveGeminiModelPreferences()">
-            @for (model of geminiModels(); track model.id) { <option [value]="model.id">{{ model.displayName }} · {{ model.id }}</option> }
-          </select>
-          <p class="ai-settings-help">Selected models are used by Fresnel's Gemini Interactions requests. If a selected model is unavailable, Fresnel reports the API error rather than silently switching to a different model.</p>
-        }
-      </div>
-      <div class="ai-model-settings">
-        <div class="ai-model-heading"><h3>Additional AI providers</h3></div>
-        <p class="ai-settings-help">Connect your own OpenAI, Anthropic, DeepSeek, or Groq account. Keys are sent to Fresnel only for the requested provider operation and stored in browser session storage when saved.</p>
-        <label for="extra-ai-provider">Provider</label>
-        <select id="extra-ai-provider" [ngModel]="extraProvider()" (ngModelChange)="onExtraProviderChange($event)">
-          <option value="openai">OpenAI GPT</option><option value="anthropic">Anthropic Claude</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option>
-        </select>
-        <label for="extra-ai-key">API key</label>
-        <input id="extra-ai-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste provider API key" [ngModel]="extraProviderKey()" (ngModelChange)="extraProviderKey.set($event)" />
-        <div class="ai-settings-actions">
-          <button type="button" (click)="loadExtraProviderModels()" [disabled]="extraProviderBusy()">Fetch models</button>
-          <button type="button" (click)="testExtraProvider()" [disabled]="extraProviderBusy() || !extraProviderModel()">Test connection</button>
-          <button type="button" class="ai-settings-primary" (click)="saveExtraProviderKey()" [disabled]="!extraProviderKey().trim()">Save for this session</button>
-        </div>
-        @if (extraProviderModels().length) {
-          <label for="extra-ai-model">Model</label>
-          <select id="extra-ai-model" [ngModel]="extraProviderModel()" (ngModelChange)="onExtraProviderModelChange($event)">
-            @for (model of extraProviderModels(); track model.id) { <option [value]="model.id">{{ model.displayName }} · {{ model.id }}</option> }
-          </select>
-        }
-        @if (extraProviderStatus()) { <p class="ai-settings-status" [class.is-error]="extraProviderError()" role="status">{{ extraProviderStatus() }}</p> }
-      </div>
-      @if (geminiStatus()) {
-        <p class="ai-settings-status" [class.is-error]="geminiStatusError()" role="status">{{ geminiStatus() }}</p>
+      @if (extraProviderStatus()) {
+        <p class="ai-settings-status" [class.is-error]="extraProviderError()" role="status">{{ extraProviderStatus() }}</p>
       }
-      <p class="ai-settings-footnote">Windows Desktop encrypts the key using Electron safeStorage backed by the operating system. Browser mode keeps it in session storage only. Never share your API key.</p>
+      <p class="ai-settings-footnote">API keys are stored by the Fresnel backend using encrypted Windows secure storage in the desktop app. Keys are not written to localStorage or sent to the browser's persistent storage.</p>
     </div>
   </section>
 }
