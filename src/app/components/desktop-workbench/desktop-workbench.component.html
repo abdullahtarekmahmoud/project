@@ -1,92 +1,102 @@
 @if (available()) {
 <section class="workbench" aria-labelledby="desktop-workbench-title">
-  <div class="workbench__head">
-    <div>
-      <p class="eyebrow">WINDOWS DESKTOP</p>
-      <h2 id="desktop-workbench-title">Local project workbench</h2>
-      <p>Inspect, test and audit a project folder on this computer. Test commands run only when you explicitly start them.</p>
+  <header class="dashboard-header">
+    <div class="dashboard-brand">
+      <span class="brand-mark">F</span>
+      <div>
+        <p class="eyebrow">FRESNEL / QUALITY CENTER</p>
+        <h2 id="desktop-workbench-title">Testing &amp; Performance</h2>
+        <p class="dashboard-subtitle">Regression testing, website audits, and project diagnostics in one workspace.</p>
+      </div>
     </div>
-    <button type="button" (click)="loadDiagnostics()" [disabled]="busy()">System diagnostics</button>
+    <button class="diagnostics-button" type="button" (click)="loadDiagnostics()" [disabled]="busy()">↻ System diagnostics</button>
+  </header>
+
+  <div class="dashboard-stats">
+    <article class="stat-card"><span class="stat-icon purple">✓</span><div><small>Regression testing</small><strong>{{ regressionComparison()?.status || (regressionBaseline() ? 'Baseline ready' : 'Not run yet') }}</strong><span>Before / after validation</span></div></article>
+    <article class="stat-card"><span class="stat-icon cyan">◉</span><div><small>Lighthouse audit</small><strong>{{ lighthouseCurrent() ? 'Compared' : (lighthouseBaseline() ? 'Baseline ready' : 'Not run yet') }}</strong><span>Website performance</span></div></article>
+    <article class="stat-card"><span class="stat-icon blue">⌘</span><div><small>Desktop tools</small><strong>{{ actions.length }} available</strong><span>Local project analysis</span></div></article>
   </div>
 
-  <label for="desktop-project-root">Project folder path</label>
-  <input id="desktop-project-root" type="text" [ngModel]="root()" (ngModelChange)="root.set($event)"
-    placeholder="C:\Users\you\Projects\my-app" autocomplete="off" spellcheck="false" />
-
-  <div class="workbench__actions">
-    @for (action of actions; track action.id) {
-      <button type="button" (click)="run(action.id)" [disabled]="busy()">{{ action.label }}</button>
-    }
-  </div>
-  <section class="regression-panel" aria-labelledby="regression-title">
-    <h3 id="regression-title">Regression testing</h3>
-    <p>Run the detected test command before and after AI changes. Fresnel compares pass/fail status and execution time.</p>
-    <div class="workbench__actions">
-      <button type="button" (click)="runRegression('baseline')" [disabled]="busy()">1. Capture baseline</button>
-      <button type="button" (click)="runRegression('current')" [disabled]="busy() || !regressionBaseline()">2. Run after changes</button>
-    </div>
-    @if (regressionBaseline(); as baseline) {
-      <p class="workbench__status">Baseline: {{ baseline.status }} · {{ baseline.command }} · {{ (baseline.durationMs / 1000).toFixed(1) }}s</p>
-    }
-    @if (regressionCurrent(); as current) {
-      <p class="workbench__status">After changes: {{ current.status }} · {{ current.command }} · {{ (current.durationMs / 1000).toFixed(1) }}s</p>
-    }
-    @if (regressionComparison(); as comparison) {
-      <p class="workbench__comparison" [class.is-regression]="comparison.status === 'regression'">
-        Comparison: {{ comparison.status }} · runtime delta {{ (comparison.durationDeltaMs / 1000).toFixed(1) }}s
-        @if (comparison.commandChanged) { · detected test command changed }
-      </p>
-    }
-  </section>
-  <section class="regression-panel" aria-labelledby="lighthouse-title">
-    <h3 id="lighthouse-title">Lighthouse audit &amp; performance comparison</h3>
-    <p>Run a real Lighthouse CLI audit against the published site, then compare scores and Core Web Vitals before and after changes.</p>
-    <label for="workbench-live-url">Published website URL</label>
-    <input id="workbench-live-url" type="url" [ngModel]="liveUrl()" (ngModelChange)="liveUrl.set($event)"
-      placeholder="https://your-site.com" autocomplete="url" />
-    <div class="workbench__actions">
-      <button type="button" (click)="runLighthouse('baseline')" [disabled]="busy()">Capture Lighthouse baseline</button>
-      <button type="button" (click)="runLighthouse('current')" [disabled]="busy() || !lighthouseBaseline()">Run Lighthouse after changes</button>
-    </div>
-    @if (lighthouseError()) { <p class="workbench__error" role="alert">{{ lighthouseError() }}</p> }
-    @if (lighthouseBaseline(); as baseline) {
-      <p class="workbench__status">Baseline captured · Lighthouse {{ baseline.lighthouseVersion }} · {{ baseline.fetchTime }}</p>
-    }
-    @if (lighthouseCurrent(); as current) {
-      <p class="workbench__status">After changes captured · {{ current.fetchTime }}</p>
-    }
-    @if (lighthouseBaseline(); as baseline) {
-      @if (lighthouseCurrent(); as current) {
-        <h4>Category score comparison</h4>
-        <div class="workbench__comparison-grid">
-          @for (id of lighthouseCategoryIds; track id) {
-            <div><strong>{{ current.categories[id].title || id }}</strong>
-              <span>{{ ((baseline.categories[id].score || 0) * 100).toFixed(0) }} → {{ ((current.categories[id].score || 0) * 100).toFixed(0) }}</span>
-            </div>
-          }
-        </div>
-        <h4>Performance metrics</h4>
-        <div class="workbench__comparison-grid">
-          @for (id of lighthouseMetricIds; track id) {
-            <div><strong>{{ id }}</strong>
-              <span>{{ baseline.metrics[id]?.displayValue || 'N/A' }} → {{ current.metrics[id]?.displayValue || 'N/A' }}</span>
-            </div>
-          }
-        </div>
+  <section class="project-toolbar">
+    <div class="section-heading"><div><span class="section-kicker">WORKSPACE</span><h3>Project configuration</h3></div><span class="runtime-pill"><i></i> Desktop runtime connected</span></div>
+    <label for="desktop-project-root">Local project folder</label>
+    <div class="project-input-row"><input id="desktop-project-root" type="text" [ngModel]="root()" (ngModelChange)="root.set($event)"
+      placeholder="C:\Users\you\Projects\my-app" autocomplete="off" spellcheck="false" />
+      <span class="input-hint">LOCAL PATH</span></div>
+    <div class="quick-tools">
+      <span class="quick-tools-label">QUICK TOOLS</span>
+      @for (action of actions; track action.id) {
+        <button type="button" class="tool-chip" (click)="run(action.id)" [disabled]="busy()">{{ action.label }}</button>
       }
-    }
-    <p class="workbench__note">Requires Lighthouse CLI (for example, npm install -g lighthouse) and Chrome/Chromium installed on this Windows computer. Fresnel reports an installation error instead of substituting estimated scores.</p>
+    </div>
   </section>
-  @if (busy()) { <p class="workbench__status" role="status">Working…</p> }
+
+  <div class="dashboard-grid">
+    <section class="dashboard-panel regression-card" aria-labelledby="regression-title">
+      <div class="panel-heading"><span class="panel-icon purple">✓</span><div><span class="section-kicker">QUALITY ASSURANCE</span><h3 id="regression-title">Regression testing</h3></div><span class="panel-tag purple-tag">AUTOMATED</span></div>
+      <p class="panel-description">Run your test suite before and after code changes. Fresnel compares pass/fail results and execution time to catch regressions.</p>
+      <div class="step-actions">
+        <button type="button" class="primary-action purple-action" (click)="runRegression('baseline')" [disabled]="busy()"><span>01</span> Capture baseline</button>
+        <button type="button" class="secondary-action" (click)="runRegression('current')" [disabled]="busy() || !regressionBaseline()"><span>02</span> Run after changes</button>
+      </div>
+      @if (regressionBaseline(); as baseline) {
+        <div class="result-block"><div class="result-label"><i class="result-dot"></i> BASELINE RESULT</div><div class="result-main"><strong>{{ baseline.status }}</strong><span>{{ (baseline.durationMs / 1000).toFixed(1) }}s</span></div><small>{{ baseline.command }}</small></div>
+      } @else {
+        <div class="empty-state"><span>◎</span><div><strong>No baseline captured</strong><small>Capture a baseline to start comparing test runs.</small></div></div>
+      }
+      @if (regressionCurrent(); as current) {
+        <div class="result-block current-result"><div class="result-label"><i class="result-dot"></i> AFTER CHANGES</div><div class="result-main"><strong>{{ current.status }}</strong><span>{{ (current.durationMs / 1000).toFixed(1) }}s</span></div><small>{{ current.command }}</small></div>
+      }
+      @if (regressionComparison(); as comparison) {
+        <div class="comparison-banner" [class.is-regression]="comparison.status === 'regression'"><strong>Comparison: {{ comparison.status }}</strong><span>Runtime change: {{ comparison.durationDeltaMs > 0 ? '+' : '' }}{{ (comparison.durationDeltaMs / 1000).toFixed(1) }}s</span>@if (comparison.commandChanged) { <small>Detected test command changed</small> }</div>
+      }
+    </section>
+
+    <section class="dashboard-panel lighthouse-card" aria-labelledby="lighthouse-title">
+      <div class="panel-heading"><span class="panel-icon cyan">◉</span><div><span class="section-kicker">WEB VITALS</span><h3 id="lighthouse-title">Lighthouse performance</h3></div><span class="panel-tag cyan-tag">LIVE AUDIT</span></div>
+      <p class="panel-description">Audit a published website with Lighthouse and compare its category scores and Core Web Vitals before and after changes.</p>
+      <label for="workbench-live-url">Website URL</label>
+      <input id="workbench-live-url" type="url" [ngModel]="liveUrl()" (ngModelChange)="liveUrl.set($event)" placeholder="https://your-site.com" autocomplete="url" />
+      <div class="step-actions">
+        <button type="button" class="primary-action cyan-action" (click)="runLighthouse('baseline')" [disabled]="busy()"><span>01</span> Capture baseline</button>
+        <button type="button" class="secondary-action" (click)="runLighthouse('current')" [disabled]="busy() || !lighthouseBaseline()"><span>02</span> Audit after changes</button>
+      </div>
+      @if (lighthouseError()) { <p class="workbench__error" role="alert">{{ lighthouseError() }}</p> }
+      @if (lighthouseBaseline(); as baseline) {
+        <div class="audit-meta">BASELINE · Lighthouse {{ baseline.lighthouseVersion }} · {{ baseline.fetchTime }}</div>
+        <div class="score-grid">
+          @for (id of lighthouseCategoryIds; track id) {
+            <div class="score-card"><small>{{ baseline.categories[id].title || id }}</small><strong>{{ ((baseline.categories[id].score || 0) * 100).toFixed(0) }}</strong><span>/ 100</span></div>
+          }
+        </div>
+      } @else {
+        <div class="empty-state"><span>◷</span><div><strong>No Lighthouse audit yet</strong><small>Enter a public URL and capture its baseline score.</small></div></div>
+      }
+      @if (lighthouseBaseline(); as baseline) {
+        @if (lighthouseCurrent(); as current) {
+          <div class="comparison-heading">PERFORMANCE COMPARISON</div>
+          <div class="score-grid comparison-scores">
+            @for (id of lighthouseCategoryIds; track id) {
+              <div class="score-card"><small>{{ current.categories[id].title || id }}</small><strong>{{ ((baseline.categories[id].score || 0) * 100).toFixed(0) }} <span>→</span> {{ ((current.categories[id].score || 0) * 100).toFixed(0) }}</strong><span>Baseline → Current</span></div>
+            }
+          </div>
+          <div class="comparison-heading">CORE WEB VITALS &amp; METRICS</div>
+          <div class="metric-list">
+            @for (id of lighthouseMetricIds; track id) {
+              <div><span>{{ id }}</span><strong>{{ baseline.metrics[id]?.displayValue || 'N/A' }}</strong><b>→</b><strong>{{ current.metrics[id]?.displayValue || 'N/A' }}</strong></div>
+            }
+          </div>
+        }
+      }
+      <p class="panel-footnote">Requires Lighthouse CLI and Chrome/Chromium installed on this Windows computer. Scores come from real Lighthouse runs, not estimates.</p>
+    </section>
+  </div>
+
+  @if (busy()) { <div class="activity-bar" role="status"><span></span> Fresnel is running your checks…</div> }
   @if (error()) { <p class="workbench__error" role="alert">{{ error() }}</p> }
-  @if (diagnostics(); as data) {
-    <h3>System diagnostics</h3>
-    <pre>{{ data | json }}</pre>
-  }
-  @if (output(); as data) {
-    <h3>Tool result</h3>
-    <pre>{{ data | json }}</pre>
-  }
-  <p class="workbench__note">This workbench is available in the packaged Fresnel Desktop app. Browser-only deployments do not have access to local folders.</p>
+  @if (diagnostics(); as data) { <details class="output-details"><summary>System diagnostics output</summary><pre>{{ data | json }}</pre></details> }
+  @if (output(); as data) { <details class="output-details"><summary>Latest tool output</summary><pre>{{ data | json }}</pre></details> }
+  <footer class="dashboard-footer"><span>FRESNEL QUALITY CENTER</span><span>Local-first · Tests run only when you start them</span></footer>
 </section>
 }
