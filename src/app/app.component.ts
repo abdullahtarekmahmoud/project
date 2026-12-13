@@ -50,6 +50,34 @@ export class AppComponent {
   readonly copiedKey = signal<string | null>(null);
   readonly auditOptionsOpen = signal<boolean>(false);
   readonly step5LiveUrl = signal<string>('');
+  readonly desktopVersion = signal<string>('');
+  readonly desktopUpdateStatus = signal<string>('');
+  readonly desktopUpdateReady = signal<boolean>(false);
+  readonly desktopApiAvailable = typeof window !== 'undefined' && !!(window as any).fresnelDesktop;
+
+  constructor() {
+    const desktop = (window as any).fresnelDesktop;
+    if (desktop) {
+      desktop.getVersion().then((info: any) => this.desktopVersion.set(info?.version || 'Unknown'));
+      desktop.onUpdateStatus((status: any) => {
+        this.desktopUpdateStatus.set(status?.message || '');
+        this.desktopUpdateReady.set(status?.status === 'downloaded');
+      });
+    }
+  }
+
+  async checkDesktopUpdates(): Promise<void> {
+    const desktop = (window as any).fresnelDesktop;
+    if (!desktop) return;
+    this.desktopUpdateStatus.set('Checking for updates…');
+    const result = await desktop.checkForUpdates();
+    if (result?.message) this.desktopUpdateStatus.set(result.message);
+  }
+
+  installDesktopUpdate(): void {
+    const desktop = (window as any).fresnelDesktop;
+    if (desktop) void desktop.installUpdate();
+  }
 
   readonly allCategories: CategoryTabItem[] = [
     { key: 'all', label: 'All' },
