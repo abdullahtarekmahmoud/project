@@ -186,24 +186,11 @@ export class AuditService {
     return { headers: { 'x-client-id': this.clientId } };
   }
 
-  async getProviderApiKey(provider: string): Promise<string> {
-    try {
-      if (typeof window !== 'undefined' && window.fresnelSecureStore?.getProviderKey) return await window.fresnelSecureStore.getProviderKey(provider);
-      return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(`fresnel-${provider}-api-key`) || '' : '';
-    } catch { return ''; }
+  async getProviderApiKey(_provider: string): Promise<string> {
+    return '';
   }
 
   async getGeminiApiKey(): Promise<string> {
-    try {
-      if (typeof window !== 'undefined' && window.fresnelSecureStore) {
-        return await window.fresnelSecureStore.getGeminiKey();
-      }
-      if (typeof sessionStorage !== 'undefined') {
-        return sessionStorage.getItem('fresnel-gemini-api-key') || '';
-      }
-    } catch {
-      return '';
-    }
     return '';
   }
 
