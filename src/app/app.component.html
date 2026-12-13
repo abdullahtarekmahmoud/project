@@ -114,6 +114,24 @@
           </div>
         }
 
+        @if (desktopApiAvailable) {
+          <section class="desktop-update-card" aria-label="Desktop application updates">
+            <div class="desktop-update-copy">
+              <h2>Fresnel Desktop Updates</h2>
+              <p>Installed version {{ desktopVersion() || '…' }}. Check for new releases without downloading another installer.</p>
+              @if (desktopUpdateStatus()) {
+                <p class="desktop-update-status" aria-live="polite">{{ desktopUpdateStatus() }}</p>
+              }
+            </div>
+            <div class="desktop-update-actions">
+              <button type="button" class="secondary-flow-btn" (click)="checkDesktopUpdates()">Check for updates</button>
+              @if (desktopUpdateReady()) {
+                <button type="button" class="primary-flow-btn" (click)="installDesktopUpdate()">Restart and install</button>
+              }
+            </div>
+          </section>
+        }
+
         <div class="ai-settings-footer">
           <button type="button" class="secondary-flow-btn" (click)="audit.closeAiSettings()">Back to app</button>
         </div>
