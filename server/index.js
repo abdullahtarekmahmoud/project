@@ -740,7 +740,7 @@ export async function handleFresnelApiRequest(req, res) {
     return true;
   }
 
-  // Provider-neutral model discovery and connectivity checks. API keys are never stored or logged.
+  // Provider-neutral model discovery and connectivity checks. Keys are retrieved from the encrypted backend store.
   if (req.method === 'POST' && ['/api/llm/models', '/api/llm/test'].includes(lowerPathname)) {
     if (!isAllowedOrigin(req.headers?.origin, req)) {
       sendJson(res, 401, { ok: false, error: 'Unauthorized origin' });
