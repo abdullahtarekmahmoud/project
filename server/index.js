@@ -97,7 +97,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const statusMatch = lowerPathname.match(/^\\/api\\/audit\\/([a-z0-9-]+)\\/status$/i);
+  const statusMatch = lowerPathname.match(/^\/api\/audit\/([a-z0-9-]+)\/status$/i);
   if (req.method === 'GET' && statusMatch) {
     const session = auditSessions.get(statusMatch[1]);
     if (!session) {
