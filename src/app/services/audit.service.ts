@@ -343,6 +343,11 @@ export class AuditService {
       )
     );
     this.session.set(response);
+    if (response.status === 'completed') {
+      this.selectedCommitIds.set(new Set());
+      this.transitionToStep(3);
+      return;
+    }
     this.transitionToStep(2);
     this.pollTimer = setInterval(() => { void this.pollStatus(); }, 680);
   }
