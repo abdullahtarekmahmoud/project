@@ -70,8 +70,9 @@
 
         @if (audit.aiSettingsLoading()) {
           <p class="ai-settings-loading">Loading providers…</p>
-        } @else if (audit.aiSettings(); as settings) {
-          <div class="ai-provider-list" role="list">
+        } @else {
+          @if (audit.aiSettings(); as settings) {
+            <div class="ai-provider-list" role="list">
             @for (provider of settings.providers; track provider.id) {
               <article class="ai-provider-card"
                 [class.is-active]="settings.activeProvider === provider.id && provider.activated"
@@ -111,7 +112,8 @@
                 </div>
               </article>
             }
-          </div>
+            </div>
+          }
         }
 
         @if (desktopApiAvailable) {
