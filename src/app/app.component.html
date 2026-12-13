@@ -53,7 +53,7 @@
   <div class="topbar__right">
     <button type="button" class="ai-settings-btn" (click)="openAiSettings()" [attr.aria-expanded]="aiSettingsOpen()">
       AI Settings
-      @if (geminiKeyConfigured()) { <span class="ai-settings-dot" aria-label="Gemini key saved"></span> }
+      @if (extraProviderConfigured()) { <span class="ai-settings-dot" aria-label="AI provider key saved"></span> }
     </button>
     <button
       type="button"
