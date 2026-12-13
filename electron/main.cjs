@@ -33,6 +33,7 @@ ipcMain.handle('fresnel:check-for-updates', async () => {
 });
 ipcMain.handle('fresnel:install-update', () => {
   if (!app.isPackaged) return { status: 'development' };
+  isQuitting = true;
   autoUpdater.quitAndInstall();
   return { status: 'installing' };
 });
@@ -131,22 +132,9 @@ function configureUpdaterEvents() {
       mainWindow.setProgressBar(Math.max(0, Math.min(1, progress.percent / 100)));
     }
   });
-  autoUpdater.on('update-downloaded', async info => {
-    publishUpdateStatus({ status: 'downloaded', version: info.version, message: 'Version ' + info.version + ' is ready to install.' });
+  autoUpdater.on('update-downloaded', info => {
+    publishUpdateStatus({ status: 'downloaded', version: info.version, message: 'Fresnel ' + info.version + ' is downloaded. Click “Restart and install” to apply it.' });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
-    const choice = await dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: 'Fresnel Update Ready',
-      message: `Fresnel ${info.version} has been downloaded.`,
-      detail: 'Restart Fresnel now to install the update. You can also install it automatically when you exit.',
-      buttons: ['Restart and Install', 'Later'],
-      defaultId: 0,
-      cancelId: 1
-    });
-    if (choice.response === 0) {
-      isQuitting = true;
-      autoUpdater.quitAndInstall();
-    }
   });
   autoUpdater.on('update-not-available', () => {
     publishUpdateStatus({ status: 'up-to-date', message: 'Fresnel ' + app.getVersion() + ' is up to date.' });
@@ -197,9 +185,6 @@ app.whenReady().then(async () => {
   try {
     await startLocalServer();
     createWindow();
-    if (app.isPackaged) {
-      setTimeout(() => autoUpdater.checkForUpdates().catch(showUpdateError), 5000);
-    }
   } catch (error) {
     dialog.showErrorBox('Fresnel could not start', error?.stack || error?.message || String(error));
     app.quit();
