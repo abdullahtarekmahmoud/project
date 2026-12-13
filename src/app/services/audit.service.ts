@@ -429,7 +429,7 @@ export class AuditService {
     const session = this.session();
     return buildGitHubIssuesMarkdown(
       session?.repoFullName ?? '',
-      session?.branch ?? this.branchInput().trim() || 'main',
+      (session?.branch ?? this.branchInput().trim()) || 'main',
       this.allCommits(),
       this.selectedCommitIds()
     );
