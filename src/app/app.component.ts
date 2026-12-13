@@ -47,6 +47,7 @@ export class AppComponent {
   readonly audit = inject(AuditService);
   readonly repoUrl = signal<string>('');
   readonly repoError = signal<string | null>(null);
+  readonly demoLoading = signal<boolean>(false);
   readonly copiedKey = signal<string | null>(null);
   readonly auditOptionsOpen = signal<boolean>(false);
   readonly step5LiveUrl = signal<string>('');
@@ -167,9 +168,17 @@ export class AppComponent {
   }
 
   async onStartDemoAudit(): Promise<void> {
+    if (this.demoLoading()) return;
     this.repoError.set(null);
+    this.demoLoading.set(true);
     this.repoUrl.set('https://github.com/fresnel-sandbox/lumina-web-app');
-    await this.audit.startAudit('https://github.com/fresnel-sandbox/lumina-web-app', 'demo');
+    try {
+      await this.audit.startAudit('https://github.com/fresnel-sandbox/lumina-web-app', 'demo');
+    } catch (error) {
+      this.repoError.set(error instanceof Error ? error.message : 'Could not start the sample demo. Please try again.');
+    } finally {
+      this.demoLoading.set(false);
+    }
   }
 
   async onProbeLiveUrlFromReport(): Promise<void> {
